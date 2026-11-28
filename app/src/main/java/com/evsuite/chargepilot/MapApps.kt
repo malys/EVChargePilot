@@ -98,14 +98,16 @@ object MapApps {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /**
-     * MG4Link when the driver chose the Android Auto split, it is installed and a phone is linked
-     * over Bluetooth; null otherwise. With the phone off MG4Link can only show its home screen,
-     * so the split and Navigate fall back to MG4 Navigator (2026-11-27). MG4Link publishes its
-     * session state to no other app, so a linked phone is the proxy: linked but not projecting
-     * still opens MG4Link.
+     * MG4Link when the driver chose the Android Auto split, it is installed and Android Auto is
+     * up; null otherwise. Without a session MG4Link can only show its home screen, so the split
+     * and Navigate fall back to MG4 Navigator (2026-11-27). "Up" is MG4Link's own session state
+     * (CP-101, MG4Link#78); an MG4Link older than 2.2.8-beta8 never answers, and a phone linked
+     * over Bluetooth stands in for it, as before.
      */
     fun androidAutoMap(context: Context): Intent? =
-        if (ChargeStopHandoff.androidAutoSplit(context) && phoneLinked(context)) mg4Link(context) else null
+        if (ChargeStopHandoff.androidAutoSplit(context) &&
+            Mg4LinkSession.androidAutoUp(Mg4LinkSession.connected) { phoneLinked(context) }
+        ) mg4Link(context) else null
 
     /** A hands-free or audio Bluetooth link is up. Unreadable is never yes. */
     // BLUETOOTH is install-time; a SecurityException anyway lands in runCatching as "no".

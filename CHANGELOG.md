@@ -6,6 +6,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- **The split follows Android Auto, not the phone's Bluetooth (CP-101, MG4Link#78).** With
+  MG4Link 2.2.8-beta8 or later, the split and Navigate raise MG4Link only while an Android Auto
+  session is up; a phone linked without Android Auto gets MG4 Navigator. An older MG4Link never
+  answers, and a linked phone decides as before.
 - **Android Auto lays out beside the companion (MG4Link#69).** With MG4Link 2.2.8-beta2 or
   later, the split companion asks MG4Link to reserve its right quarter (480 px), and Android Auto
   draws in the remaining width instead of under the panel. Withdrawn whenever the panel hides or

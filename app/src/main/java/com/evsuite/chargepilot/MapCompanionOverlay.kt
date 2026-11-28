@@ -62,9 +62,9 @@ internal object MapCompanionOverlay {
     internal const val LOST_MS = 5_000L
 
     /**
-     * Launched with the car, the split starts before the phone's Bluetooth link is up, so
+     * Launched with the car, the split starts before Android Auto is up, so
      * [MapApps.androidAutoMap] says no and MG4 Navigator comes forward. For this long after the
-     * launch the split keeps asking and moves to MG4Link once the phone links (2026-11-27).
+     * launch the split keeps asking and moves to MG4Link once Android Auto is up (2026-11-27).
      */
     internal const val PHONE_WAIT_MS = 120_000L
 
