@@ -34,6 +34,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Changed
 
+- **Android Auto destination spoken as coordinates, with the assistant's reply (MG4Link#71).**
+  Navigate in the Android Auto split sends only `lat`/`lon` to MG4Link's `ASSISTANT_COMMAND`, no
+  longer the place's name: MG4Link speaks a name in preference to coordinates, and odd names are
+  what the phone's assistant mishears. `speakReply` is now on, so the driver hears what the
+  assistant understood; the radio pauses only while it answers.
+
 - **Settings fit the panel.** The language button moves to the top bar, the preference column
   gets a Navigation heading, and the long texts are shorter (eco note, navigation switches,
   reference consumption and Open Charge Map labels), so nothing is cut or hidden below the fold.
