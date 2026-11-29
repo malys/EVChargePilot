@@ -21,28 +21,33 @@ internal object Mg4LinkAssistant {
     const val PERMISSION = "${MapApps.MG4LINK_PACKAGE}.permission.ASSISTANT_COMMAND"
 
     /**
-     * Coordinates only, never the label: MG4Link speaks a label in preference to coordinates
-     * (AssistantCommand.phraseFor, 2.2.8-beta10), and a charger's name is the part the assistant
-     * mishears (MG4Link#71). The assistant's answer is played so the driver hears what it understood.
+     * The address when there is one, never a charger's name: MG4Link speaks a label in preference
+     * to coordinates (AssistantCommand.phraseFor), a charger's name is the part the assistant
+     * mishears (MG4Link#71), and spoken coordinates come back corrupted ("41.1001" heard as
+     * "41,10 feet", 2026-11-29). Coordinates stay on the intent, MG4Link's fallback without a
+     * label. The assistant's answer is played so the driver hears what it understood.
      */
-    fun request(latitude: Double, longitude: Double, language: String): Intent =
+    fun request(latitude: Double, longitude: Double, language: String, address: String? = null): Intent =
         Intent(ACTION)
             .setPackage(MapApps.MG4LINK_PACKAGE)
             .putExtra("lat", latitude)
             .putExtra("lon", longitude)
             .putExtra("lang", language)
             .putExtra("speakReply", true)
+            .apply { address?.takeIf { it.isNotBlank() }?.let { putExtra("label", it) } }
 
     /** False when the permission is missing: MG4Link 2.2.8-beta5 must be installed before this app. */
-    fun navigate(context: Context, latitude: Double, longitude: Double): Boolean {
+    fun navigate(context: Context, latitude: Double, longitude: Double, address: String? = null): Boolean {
         val language = Locale.getDefault().language
         if (context.checkSelfPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) {
             AppLogger.i(TAG, "assistant command not sent: permission missing (MG4Link 2.2.8-beta5 installed after this app?)")
             return false
         }
         // No place in the log: a destination is personal data, the bundle keeps only the outcome.
-        return runCatching { context.sendBroadcast(request(latitude, longitude, language)) }
-            .onSuccess { AppLogger.i(TAG, "assistant command sent: lang=$language coordinates, reply spoken") }
+        return runCatching { context.sendBroadcast(request(latitude, longitude, language, address)) }
+            .onSuccess {
+                AppLogger.i(TAG, "assistant command sent: lang=$language ${if (address.isNullOrBlank()) "coordinates" else "address"}, reply spoken")
+            }
             .onFailure { AppLogger.w(TAG, "assistant command failed: ${it.javaClass.simpleName}: ${it.message}") }
             .isSuccess
     }
