@@ -63,10 +63,10 @@ internal object MapCompanionOverlay {
 
     /**
      * Launched with the car, the split starts before the phone's Bluetooth link is up, so
-     * [MapApps.androidAutoMap] says no and MG4 Navigator comes forward. For this long after the
-     * launch the split keeps asking and moves to MG4Link once the phone links (2026-11-27).
+     * [MapApps.androidAutoMap] says no and MG4 Navigator comes forward. While the split stays up
+     * it keeps asking and moves to MG4Link once the phone links: no time limit, the link took
+     * 6 min after boot on the car (bundle 2026-11-29), past the former 2 min window.
      */
-    internal const val PHONE_WAIT_MS = 120_000L
 
     private const val SYSTEM_WINDOW = "android.permission.INTERNAL_SYSTEM_WINDOW"
     private const val ALL_TASKS = 32
@@ -85,7 +85,7 @@ internal object MapCompanionOverlay {
     private var shows = 0
     private var guidingHeard = false
     private var untilClosed = false
-    private var phoneWaitUntil = 0L
+    private var waitingForPhone = false
     private var recorder: TripRecordingService? = null
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "chargepilot-overlay") }
 
@@ -110,6 +110,8 @@ internal object MapCompanionOverlay {
             end("replaced")
             this.untilClosed = untilClosed
             val app = context.applicationContext.also { this.app = it }
+            // MG4Link#78: a fresh answer before the poll starts asking androidAutoMap.
+            Mg4LinkSession.query(app)
             val themed = ContextThemeWrapper(companionContext(app), R.style.Theme_EVChargePilot)
             val binding = ActivityNavSplitBinding.inflate(LayoutInflater.from(themed)).also { this.binding = it }
             binding.mapPane.visibility = View.GONE
@@ -148,7 +150,7 @@ internal object MapCompanionOverlay {
             ).apply { gravity = Gravity.END or Gravity.TOP }
             mapPackage = MapApps.splitMap(app)?.component?.packageName
             shownAt = SystemClock.elapsedRealtime()
-            phoneWaitUntil = if (waitForPhone && mapPackage != MapApps.MG4LINK_PACKAGE) shownAt + PHONE_WAIT_MS else 0L
+            waitingForPhone = waitForPhone && mapPackage != MapApps.MG4LINK_PACKAGE
             lastGuidingAt = null
             shows = 0
             guidingHeard = false
@@ -167,11 +169,13 @@ internal object MapCompanionOverlay {
                 guidanceReadAt = now
                 // Only while the driver is on the split's map: a later link never pulls them off
                 // another screen.
-                if (attached && now < phoneWaitUntil) MapApps.androidAutoMap(app)?.let { link ->
+                if (attached && waitingForPhone) MapApps.androidAutoMap(app)?.let { link ->
                     if (runCatching { app.startActivity(link) }.isSuccess) {
-                        phoneWaitUntil = 0L
+                        waitingForPhone = false
                         mapPackage = link.component?.packageName
                         note("phone linked ${now - shownAt} ms after the tap, map=$mapPackage")
+                        // Still attached, so place() sees no change: ask MG4Link#69's margin here.
+                        reserveMargin(app, reserve = true)
                     }
                 }
                 // A read still in flight when this arming ends must not land on the next one.

@@ -98,24 +98,41 @@ object MapApps {
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     /**
-     * MG4Link when the driver chose the Android Auto split, it is installed and a phone is linked
-     * over Bluetooth; null otherwise. With the phone off MG4Link can only show its home screen,
-     * so the split and Navigate fall back to MG4 Navigator (2026-11-27). MG4Link publishes its
-     * session state to no other app, so a linked phone is the proxy: linked but not projecting
-     * still opens MG4Link.
+     * MG4Link when the driver chose the Android Auto split, it is installed and either its
+     * Android Auto session is up (MG4Link#78) or a phone is linked over Bluetooth; null otherwise.
+     * With the phone off MG4Link can only show its home screen, so the split and Navigate fall
+     * back to MG4 Navigator (2026-11-27). The Bluetooth link stays as the fallback for an MG4Link
+     * that publishes no session state: linked but not projecting still opens MG4Link.
      */
     fun androidAutoMap(context: Context): Intent? =
-        if (ChargeStopHandoff.androidAutoSplit(context) && phoneLinked(context)) mg4Link(context) else null
+        if (ChargeStopHandoff.androidAutoSplit(context) && (Mg4LinkSession.connected || phoneLinked(context))) {
+            mg4Link(context)
+        } else {
+            null
+        }
+
+    /** For the diagnostic: what [androidAutoMap] would decide from, read now. */
+    fun androidAutoInputs(context: Context): String =
+        "switch=${ChargeStopHandoff.androidAutoSplit(context)} installed=${mg4Link(context) != null} " +
+            "session=${Mg4LinkSession.describe()} phone_linked=${phoneLinked(context)}"
 
     /** A hands-free or audio Bluetooth link is up. Unreadable is never yes. */
     // BLUETOOTH is install-time; a SecurityException anyway lands in runCatching as "no".
     @Suppress("MissingPermission")
     private fun phoneLinked(context: Context): Boolean = runCatching {
         val adapter = BluetoothAdapter.getDefaultAdapter() ?: return false
-        adapter.isEnabled && listOf(BluetoothProfile.HEADSET, BluetoothProfile.A2DP).any {
-            adapter.getProfileConnectionState(it) == BluetoothAdapter.STATE_CONNECTED
+        adapter.isEnabled && PHONE_PROFILES.any {
+            runCatching { adapter.getProfileConnectionState(it) }.getOrNull() == BluetoothAdapter.STATE_CONNECTED
         }
     }.getOrDefault(false)
+
+    /**
+     * The head unit is the hands-free and audio *client*: the phone links over HEADSET_CLIENT (16)
+     * and A2DP_SINK (11), hidden from the SDK but answered by getProfileConnectionState. HEADSET and
+     * A2DP alone never read connected on the car (bundle 2026-11-29). Same set as MG4Link's
+     * BluetoothHelper and EVTasker's BtDevices.
+     */
+    internal val PHONE_PROFILES = intArrayOf(16, 11, BluetoothProfile.HEADSET, BluetoothProfile.A2DP)
 
     /** The map the split goes beside: [androidAutoMap], MG4 Navigator otherwise. */
     fun splitMap(context: Context): Intent? = androidAutoMap(context) ?: comeForward(context)

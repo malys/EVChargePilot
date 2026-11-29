@@ -63,6 +63,12 @@ com.allgo.app.androidauto.permission.RESERVE_MARGIN
 # the head unit. Signature-level, defined by MG4Link (platform key, as this app on the car).
 # Sends one place (coordinates, optional label) on the driver's tap; reads nothing.
 com.allgo.app.androidauto.permission.ASSISTANT_COMMAND
+
+# MG4Link#78, 2026-11-29: whether MG4Link has an Android Auto session running and over which
+# transport, broadcast on change and on query. Signature-level, defined by MG4Link. Reads a
+# boolean and a transport name only: nothing about the phone. Picks the split's map and holds
+# Navigate's assistant command until the session is up.
+com.allgo.app.androidauto.permission.SESSION_STATE
 # 2026-11-27, owner report: with the phone off the Android Auto split showed MG4Link's home
 # screen instead of MG4 Navigator. Install-time (normal). Reads only whether a hands-free or audio
 # link is connected; no device name, address, scan or connection is made.

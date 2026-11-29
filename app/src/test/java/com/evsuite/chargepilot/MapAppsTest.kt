@@ -20,4 +20,11 @@ class MapAppsTest {
         assertFalse(MapApps.isMg4Link("com.allgo.app.androidauto.MainActivity"))
         assertFalse(MapApps.isMg4Link(null))
     }
+
+    @Test
+    fun `the phone is looked for in the head unit's client roles`() {
+        // HEADSET_CLIENT and A2DP_SINK: the only roles a phone links to the car in.
+        assertTrue(16 in MapApps.PHONE_PROFILES)
+        assertTrue(11 in MapApps.PHONE_PROFILES)
+    }
 }

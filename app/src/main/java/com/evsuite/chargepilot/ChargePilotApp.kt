@@ -16,6 +16,8 @@ class ChargePilotApp : Application() {
         ValidationProbe.monitor(null) { "process start" }
         // CP-094: displays appearing while the vendor launcher shows its map card; read-only.
         SplitScreenProbe.watch(this)
+        // MG4Link#78: its Android Auto session state, the split's first reason to pick it.
+        Mg4LinkSession.listen(this)
         // Leftover quarantine copies and cut writes; off the main thread, a few file deletes.
         Thread({ runCatching { StorageHygiene.sweep(filesDir, System.currentTimeMillis()) } },
             "chargepilot-hygiene").start()

@@ -1489,9 +1489,15 @@ class ChargeStopActivity : AppCompatActivity() {
     private fun sendToAndroidAuto(target: Handoff, mg4Link: Intent, split: Intent) {
         val opened = runCatching { startActivity(mg4Link) }.isSuccess
         if (opened && MapCompanionOverlay.possible(this)) MapCompanionOverlay.show(this, split, untilClosed = true)
-        val spoken = opened && Mg4LinkAssistant.navigate(this, target.latitude, target.longitude)
+        var spoken = false
+        // MG4Link#78: a phone still connecting gets the command once its session is up.
+        val app = applicationContext
+        val now = opened && Mg4LinkSession.whenConnected(System.currentTimeMillis()) {
+            spoken = Mg4LinkAssistant.navigate(app, target.latitude, target.longitude)
+        }
         ValidationProbe.record(ValidationQuestion.NAVIGATION_HANDOFF) {
-            "android auto split: MG4Link opened=$opened, assistant command sent=$spoken, nothing sent to the adapter"
+            "android auto split: MG4Link opened=$opened, assistant command " +
+                "${if (opened && !now) "waiting for the session" else "sent=$spoken"}, nothing sent to the adapter"
         }
         val place = target.label?.takeIf { it.isNotBlank() }
             ?: String.format(Locale.ROOT, "%.5f, %.5f", target.latitude, target.longitude)

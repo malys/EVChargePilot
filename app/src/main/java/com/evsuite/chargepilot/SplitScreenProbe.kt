@@ -153,6 +153,8 @@ object SplitScreenProbe {
                 PackageManager.PERMISSION_GRANTED
         )
         lines += "map_companion_possible=${MapCompanionOverlay.possible(context)}"
+        // MG4Link#78 and the Bluetooth fallback: why the split did or did not pick Android Auto.
+        lines += "android_auto_inputs=${MapApps.androidAutoInputs(context)}"
         // CP-094: what covered the split screen. Unreadable means REAL_GET_TASKS was not granted.
         lines += "tasks_now=${MapApps.recentTasks(context)?.joinToString(" < ") ?: "unreadable"}"
         lines += "multi_window_config=" + listOf(

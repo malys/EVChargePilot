@@ -48,6 +48,8 @@
     <uses-permission android:name="com.allgo.app.androidauto.permission.RESERVE_MARGIN" />
     <!-- MG4Link#71: a destination spoken to the phone's assistant over Android Auto. -->
     <uses-permission android:name="com.allgo.app.androidauto.permission.ASSISTANT_COMMAND" />
+    <!-- MG4Link#78: whether an Android Auto session is running, broadcast and queried. -->
+    <uses-permission android:name="com.allgo.app.androidauto.permission.SESSION_STATE" />
 
     <!-- Reads whether a phone is linked, so the Android Auto split falls back to MG4 Navigator
          with the phone off; reviewed in .github/security/permission-allowlist.txt. -->
