@@ -735,4 +735,18 @@ Consommation %6$s %% par km</string>
     <string name="driver_stats_title">Par conducteur</string>
     <string name="driver_stats_line">%1$s · %2$d trajets · %3$s · %4$s · score %5$s</string>
     <string name="driver_button_description">Conducteur : %1$s. Touchez pour changer.</string>
+    <string name="favorites_manage">Gérer</string>
+    <string name="favorites_manage_title">Favoris</string>
+    <string name="favorites_here_hint">Nom de ce lieu</string>
+    <string name="favorites_add_here">Enregistrer ma position</string>
+    <string name="favorites_up">Monter</string>
+    <string name="favorites_down">Descendre</string>
+    <string name="favorites_remove">Supprimer</string>
+    <string name="favorites_rename">Renommer</string>
+    <string name="favorites_rename_named">Renommer %1$s</string>
+    <string name="favorites_renamed">Renommé.</string>
+    <string name="favorites_rename_refused">Non enregistré : le nom est vide ou déjà pris par un autre favori.</string>
+    <string name="favorites_remove_confirm">Supprimer %1$s des favoris ?</string>
+    <string name="favorites_here_name_missing">Tapez d’abord un nom pour ce lieu.</string>
+    <string name="favorites_here_no_fix">Pas encore de position : la voiture ne s’est pas localisée.</string>
 </resources>

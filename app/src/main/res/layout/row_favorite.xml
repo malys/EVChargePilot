@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One saved place and what can be done to it: its name (tap to rename), up, down, remove.
+     Every target is a whole touch target; nothing hides behind a long-press. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/spacing_sm"
+    android:baselineAligned="false"
+    android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/favoriteRename"
+        style="@style/Widget.EV.Button.Outlined"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/touch_target"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center_vertical|start"
+        android:maxLines="1"
+        android:paddingStart="@dimen/spacing_lg"
+        android:paddingEnd="@dimen/spacing_lg" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/favoriteUp"
+        style="@style/Widget.EV.Button.Outlined"
+        android:layout_width="@dimen/touch_target"
+        android:layout_height="@dimen/touch_target"
+        android:layout_marginStart="@dimen/spacing_sm"
+        android:contentDescription="@string/favorites_up"
+        android:text="@string/favorites_up_symbol" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/favoriteDown"
+        style="@style/Widget.EV.Button.Outlined"
+        android:layout_width="@dimen/touch_target"
+        android:layout_height="@dimen/touch_target"
+        android:layout_marginStart="@dimen/spacing_sm"
+        android:contentDescription="@string/favorites_down"
+        android:text="@string/favorites_down_symbol" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/favoriteRemove"
+        style="@style/Widget.EV.Button.Outlined"
+        android:layout_width="@dimen/touch_target"
+        android:layout_height="@dimen/touch_target"
+        android:layout_marginStart="@dimen/spacing_sm"
+        android:contentDescription="@string/favorites_remove"
+        android:text="@string/favorites_remove_symbol" />
+</LinearLayout>

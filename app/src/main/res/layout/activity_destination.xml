@@ -121,11 +121,26 @@
             android:layout_marginStart="@dimen/spacing_lg"
             android:orientation="vertical">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/charge_stop_favorites_title"
-                android:textAppearance="@style/Text.EV.Body" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/charge_stop_favorites_title"
+                    android:textAppearance="@style/Text.EV.Body" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/manageFavorites"
+                    style="@style/Widget.EV.Button.Outlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/touch_target"
+                    android:text="@string/favorites_manage" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/destinationFavoritesHint"

@@ -710,4 +710,18 @@
     <string name="driver_stats_title">Nach Fahrer</string>
     <string name="driver_stats_line">%1$s · %2$d Fahrten · %3$s · %4$s · Score %5$s</string>
     <string name="driver_button_description">Fahrer: %1$s. Zum Ändern tippen.</string>
+    <string name="favorites_manage">Verwalten</string>
+    <string name="favorites_manage_title">Favoriten</string>
+    <string name="favorites_here_hint">Name für diesen Ort</string>
+    <string name="favorites_add_here">Meinen Standort speichern</string>
+    <string name="favorites_up">Nach oben</string>
+    <string name="favorites_down">Nach unten</string>
+    <string name="favorites_remove">Entfernen</string>
+    <string name="favorites_rename">Umbenennen</string>
+    <string name="favorites_rename_named">%1$s umbenennen</string>
+    <string name="favorites_renamed">Umbenannt.</string>
+    <string name="favorites_rename_refused">Nicht gespeichert: Der Name ist leer oder schon vergeben.</string>
+    <string name="favorites_remove_confirm">%1$s aus den Favoriten entfernen?</string>
+    <string name="favorites_here_name_missing">Zuerst einen Namen für diesen Ort eingeben.</string>
+    <string name="favorites_here_no_fix">Noch keine Position: Das Auto hat sich nicht geortet.</string>
 </resources>

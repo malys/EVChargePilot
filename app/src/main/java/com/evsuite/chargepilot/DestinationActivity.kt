@@ -66,6 +66,7 @@ class DestinationActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.backAction.setOnClickListener { finish() }
         binding.searchAction.setOnClickListener { search() }
+        binding.manageFavorites.setOnClickListener { startActivity(FavoritesActivity.intent(this)) }
         // The keyboard already says "search"; until now the key did nothing.
         binding.destinationInput.setOnEditorActionListener { _, _, _ -> search(); true }
         binding.destinationInput.doAfterTextChanged { editable ->
@@ -89,6 +90,12 @@ class DestinationActivity : AppCompatActivity() {
         }
         showFavorites()
         announce(getString(R.string.destination_prompt))
+    }
+
+    /** Back from the manager: renamed, reordered or removed places show at once. */
+    override fun onRestart() {
+        super.onRestart()
+        showFavorites(typed())
     }
 
     override fun onDestroy() {

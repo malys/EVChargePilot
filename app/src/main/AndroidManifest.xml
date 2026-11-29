@@ -186,6 +186,11 @@
             android:screenOrientation="landscape" />
 
         <activity
+            android:name=".FavoritesActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
             android:name=".NavSplitActivity"
             android:configChanges="uiMode"
             android:exported="false"

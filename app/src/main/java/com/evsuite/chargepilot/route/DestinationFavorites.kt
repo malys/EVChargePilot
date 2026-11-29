@@ -22,14 +22,23 @@ object DestinationFavorites {
 
     private const val PREFS = "chargepilot_destination_favorites"
 
+    /** The driver's order, one label per line, kept apart so [PREFS] stays label -> place. */
+    private const val ORDER_PREFS = "chargepilot_destination_favorites_order"
+    private const val KEY_ORDER = "order"
+
     /** The file format's cap, so what a stick can carry and what this can hold are one number. */
     const val MAX_FAVORITES = RoutingConfig.MAX_DESTINATIONS
 
-    /** Every saved place, alphabetical so the list on screen does not reorder itself. */
-    fun all(context: Context): List<OrsGeocode.Place> =
-        prefs(context).all
+    /**
+     * Every saved place in the driver's order ([move]); a place with no position in it (saved by
+     * an older build, or imported) comes after, alphabetical, so the list never reorders itself.
+     */
+    fun all(context: Context): List<OrsGeocode.Place> {
+        val byLabel = prefs(context).all
             .mapNotNull { (label, value) -> (value as? String)?.let { parse(label, it) } }
-            .sortedBy { it.label.lowercase(Locale.US) }
+            .associateBy { it.label }
+        return ordered(byLabel.keys, order(context)).mapNotNull(byLabel::get)
+    }
 
     /**
      * Saves [place] under its own label, replacing an earlier favourite of that label.
@@ -42,12 +51,61 @@ object DestinationFavorites {
         val prefs = prefs(context)
         if (!prefs.contains(label) && prefs.all.size >= MAX_FAVORITES) return false
         prefs.edit().putString(label, format(place)).apply()
+        if (label !in order(context)) writeOrder(context, order(context) + label)
         return true
     }
 
     fun remove(context: Context, label: String) {
         prefs(context).edit().remove(label).apply()
+        writeOrder(context, order(context) - label)
     }
+
+    /**
+     * Gives the place saved as [from] the label [to], keeping its position in the list.
+     *
+     * @return false when [to] is blank, [from] is not saved, or another place already has [to].
+     */
+    fun rename(context: Context, from: String, to: String): Boolean {
+        val label = to.trim()
+        if (label.isEmpty()) return false
+        if (label == from) return true
+        val prefs = prefs(context)
+        val value = prefs.getString(from, null) ?: return false
+        if (prefs.contains(label)) return false
+        val current = all(context).map { it.label }
+        prefs.edit().remove(from).putString(label, value).apply()
+        writeOrder(context, current.map { if (it == from) label else it })
+        return true
+    }
+
+    /** Moves [label] one place up ([delta] -1) or down (+1); nothing at either end. */
+    fun move(context: Context, label: String, delta: Int) {
+        writeOrder(context, moved(all(context).map { it.label }, label, delta))
+    }
+
+    /** [labels] in [order], the ones it does not list after, alphabetical. */
+    internal fun ordered(labels: Collection<String>, order: List<String>): List<String> {
+        val position = order.withIndex().associate { (index, label) -> label to index }
+        return labels.sortedWith(
+            compareBy<String> { position[it] ?: Int.MAX_VALUE }.thenBy { it.lowercase(Locale.US) },
+        )
+    }
+
+    internal fun moved(labels: List<String>, label: String, delta: Int): List<String> {
+        val from = labels.indexOf(label)
+        val to = from + delta
+        if (from < 0 || to !in labels.indices) return labels
+        return labels.toMutableList().apply { add(to, removeAt(from)) }
+    }
+
+    private fun order(context: Context): List<String> =
+        orderPrefs(context).getString(KEY_ORDER, null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+
+    private fun writeOrder(context: Context, labels: List<String>) {
+        orderPrefs(context).edit().putString(KEY_ORDER, labels.distinct().joinToString("\n")).apply()
+    }
+
+    private fun orderPrefs(context: Context) = context.getSharedPreferences(ORDER_PREFS, Context.MODE_PRIVATE)
 
     fun isSaved(context: Context, label: String): Boolean = prefs(context).contains(label)
 

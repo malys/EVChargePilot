@@ -760,4 +760,21 @@ Spending %6$s %% per km</string>
     <string name="driver_stats_title">By driver</string>
     <string name="driver_stats_line">%1$s · %2$d trips · %3$s · %4$s · score %5$s</string>
     <string name="driver_button_description">Driver: %1$s. Tap to change.</string>
+    <string name="favorites_manage">Manage</string>
+    <string name="favorites_manage_title">Favourites</string>
+    <string name="favorites_here_hint">Name for this place</string>
+    <string name="favorites_add_here">Save where I am</string>
+    <string name="favorites_up">Move up</string>
+    <string name="favorites_down">Move down</string>
+    <string name="favorites_remove">Remove</string>
+    <string name="favorites_rename">Rename</string>
+    <string name="favorites_rename_named">Rename %1$s</string>
+    <string name="favorites_renamed">Renamed.</string>
+    <string name="favorites_rename_refused">Not saved: the name is empty or another favourite has it.</string>
+    <string name="favorites_remove_confirm">Remove %1$s from the favourites?</string>
+    <string name="favorites_here_name_missing">Type a name for this place first.</string>
+    <string name="favorites_here_no_fix">No position yet: the car has not located itself.</string>
+    <string name="favorites_up_symbol" translatable="false">↑</string>
+    <string name="favorites_down_symbol" translatable="false">↓</string>
+    <string name="favorites_remove_symbol" translatable="false">✕</string>
 </resources>

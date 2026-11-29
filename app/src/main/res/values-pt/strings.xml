@@ -714,4 +714,18 @@
     <string name="driver_stats_title">Por condutor</string>
     <string name="driver_stats_line">%1$s · %2$d viagens · %3$s · %4$s · pontuação %5$s</string>
     <string name="driver_button_description">Condutor: %1$s. Toque para mudar.</string>
+    <string name="favorites_manage">Gerir</string>
+    <string name="favorites_manage_title">Favoritos</string>
+    <string name="favorites_here_hint">Nome deste local</string>
+    <string name="favorites_add_here">Guardar a minha posição</string>
+    <string name="favorites_up">Subir</string>
+    <string name="favorites_down">Descer</string>
+    <string name="favorites_remove">Remover</string>
+    <string name="favorites_rename">Mudar o nome</string>
+    <string name="favorites_rename_named">Mudar o nome de %1$s</string>
+    <string name="favorites_renamed">Nome alterado.</string>
+    <string name="favorites_rename_refused">Não guardado: o nome está vazio ou já pertence a outro favorito.</string>
+    <string name="favorites_remove_confirm">Remover %1$s dos favoritos?</string>
+    <string name="favorites_here_name_missing">Escreva primeiro um nome para este local.</string>
+    <string name="favorites_here_no_fix">Ainda sem posição: o carro não se localizou.</string>
 </resources>
