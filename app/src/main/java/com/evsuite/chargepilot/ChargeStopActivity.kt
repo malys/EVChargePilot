@@ -503,7 +503,7 @@ class ChargeStopActivity : AppCompatActivity() {
             chain = ChargeStopPlan.chain(
                 socPercent,
                 route.distanceKm,
-                rate,
+                routeRate(route, rate, settings),
                 settings.reservePercent,
                 grade,
                 settings.departurePercent,
@@ -521,6 +521,7 @@ class ChargeStopActivity : AppCompatActivity() {
         settings: VehicleSettings.Values,
     ) {
         val route = found.list[index].route
+        val effective = routeRate(route, effective, settings)
         // The road ahead, which is the only elevation a forecast can use: CP-031 refused
         // the altitude behind the car and that refusal stands.
         val grade = RouteGrade.of(route.ascentMetres, route.descentMetres, settings.pack)
@@ -777,6 +778,38 @@ class ChargeStopActivity : AppCompatActivity() {
      * `mise run charge-stop-preview`: the emulator publishes no charge, so without it no plan
      * could ever be seen there.
      */
+    /**
+     * The rate this road is planned with, section by section at ORS's speeds and today's outside
+     * temperature: the driver's fit where it holds, else the larger of [base] and the physics
+     * ([PhysicsConsumption]). Without a temperature, [base] as before.
+     */
+    private fun routeRate(route: OrsDirections.Route, base: SocRate?, settings: VehicleSettings.Values): SocRate? {
+        val temp = snapshot?.outsideTempCelsius?.toDouble()?.takeIf { it.isFinite() } ?: return base
+        val parts = route.sections.filter { it.distanceKm > 0.0 && it.durationMinutes > 0.0 }
+            .map { it.distanceKm to it.distanceKm / (it.durationMinutes / 60.0) }
+            .ifEmpty {
+                if (route.durationMinutes > 0.0) listOf(route.distanceKm to route.distanceKm / (route.durationMinutes / 60.0))
+                else emptyList()
+            }
+        val km = parts.sumOf { it.first }.takeIf { it > 0.0 } ?: return base
+        val fit = model
+        val modelPercent = fit?.let { m ->
+            parts.map { (d, v) -> m.predict(v, temp).value?.times(d) ?: return@let null }.sum() / km
+        }
+        val variant = Mg4Variant.of(settings.usableCapacityKwhWhenNew, null)
+        val physics = parts.map { (d, v) -> PhysicsConsumption.kwhPer100Km(variant, v, temp)?.times(d) ?: return base }
+            .sum() / km
+        val chosen = PhysicsConsumption.routeRate(base, modelPercent, physics, settings.pack.effectiveUsableKwh)
+        ValidationProbe.record(ValidationQuestion.SOC_SEGMENTS) {
+            "route rate: ${probeFormat(route.distanceKm, "%.0f")} km at ${probeFormat(temp, "%.0f")} C " +
+                "base=${base?.let { probeFormat(it.percentPerKm, "%.3f") } ?: "none"} " +
+                "fit=${modelPercent?.let { probeFormat(it / 100.0, "%.3f") } ?: "none"} " +
+                "physics=${probeFormat(physics / settings.pack.effectiveUsableKwh, "%.3f")} " +
+                "chosen=${chosen?.let { probeFormat(it.percentPerKm, "%.3f") } ?: "none"} %/km"
+        }
+        return chosen
+    }
+
     private fun currentSoc(): Double? = snapshot?.socPercent?.toDouble() ?: preview(EXTRA_PREVIEW_SOC)
 
     /** The car's range, or in a debug preview the one handed in with the charge. */
