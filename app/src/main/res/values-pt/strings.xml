@@ -717,7 +717,7 @@
     <string name="favorites_manage">Gerir</string>
     <string name="favorites_manage_title">Favoritos</string>
     <string name="favorites_here_hint">Nome deste local</string>
-    <string name="favorites_add_here">Guardar a minha posição</string>
+    <string name="favorites_add_here">Guardar posição</string>
     <string name="favorites_up">Subir</string>
     <string name="favorites_down">Descer</string>
     <string name="favorites_remove">Remover</string>

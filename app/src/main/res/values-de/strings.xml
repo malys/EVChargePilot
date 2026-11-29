@@ -713,7 +713,7 @@
     <string name="favorites_manage">Verwalten</string>
     <string name="favorites_manage_title">Favoriten</string>
     <string name="favorites_here_hint">Name für diesen Ort</string>
-    <string name="favorites_add_here">Meinen Standort speichern</string>
+    <string name="favorites_add_here">Standort speichern</string>
     <string name="favorites_up">Nach oben</string>
     <string name="favorites_down">Nach unten</string>
     <string name="favorites_remove">Entfernen</string>
