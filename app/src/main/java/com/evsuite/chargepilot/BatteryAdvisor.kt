@@ -58,6 +58,10 @@ internal class BatteryAdvisor(
             learned.charge.pluggedCharges
         },
         limit = { runCatching { SaicCharging.chargeLimitPercent() }.getOrNull() },
+        pack = {
+            val settings = VehicleSettings.read(context)
+            Mg4Variant.of(settings.usableCapacityKwhWhenNew, null) to settings.pack.effectiveUsableKwh
+        },
     )
 
     fun onSample(value: EnergySnapshot) {

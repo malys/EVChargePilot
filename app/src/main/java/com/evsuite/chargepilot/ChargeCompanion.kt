@@ -29,6 +29,8 @@ internal class ChargeCompanion(
     private val history: () -> List<ChargeEnergy>,
     /** The car's charge limit, read when a charge opens; 100 when unreadable. */
     private val limit: () -> Int?,
+    /** The pack's version and kWh at 100 % today, for the curve fallback; null leaves it out. */
+    private val pack: () -> Pair<Mg4Variant, Double>? = { null },
 ) {
     data class Live(
         val startedAtMs: Long,
@@ -37,6 +39,11 @@ internal class ChargeCompanion(
         /** When [result] was computed: its minutes count from here. */
         val computedAtMs: Long,
         val result: ChargeDurationResult,
+        /**
+         * When [result] is a refusal: minutes to the target along the EVKX curve at the power
+         * this charge has drawn so far. Null before a point has risen, or without a pack.
+         */
+        val curveMinutes: Double? = null,
     )
 
     sealed interface Event {
@@ -99,9 +106,11 @@ internal class ChargeCompanion(
             }
             bandEnteredAtMs = atMs
             bandEnteredSoc = socPercent
+            val result = ChargeDuration.estimate(charges, socPercent, open.targetPercent, outsideCelsius)
             live = open.copy(
                 computedAtMs = atMs,
-                result = ChargeDuration.estimate(charges, socPercent, open.targetPercent, outsideCelsius),
+                result = result,
+                curveMinutes = curveMinutes(result, atMs, socPercent, open),
             )
         }
         topSoc = socPercent
@@ -123,7 +132,7 @@ internal class ChargeCompanion(
             targetPercent = target,
             computedAtMs = atMs,
             result = ChargeDuration.estimate(charges, socPercent, target, outsideCelsius),
-        )
+        ).let { it.copy(curveMinutes = curveMinutes(it.result, atMs, socPercent, it)) }
         live = opened
         return Event.Started(opened)
     }
@@ -137,6 +146,17 @@ internal class ChargeCompanion(
     }
 
     private fun band(socPercent: Double): Int = floor(socPercent / ChargeDuration.BAND_PERCENT).toInt()
+
+    /** The curve fallback for a refused estimate: this charge's own rate so far, then the taper. */
+    private fun curveMinutes(result: ChargeDurationResult, atMs: Long, socPercent: Double, open: Live): Double? {
+        if (result !is ChargeDurationResult.Refused || result.reason == ChargeDurationRefusal.AT_TARGET) return null
+        val (variant, packKwh) = pack() ?: return null
+        val points = socPercent - open.startSocPercent
+        val hours = (atMs - open.startedAtMs) / 3_600_000.0
+        if (points < RISE_PERCENT || hours <= 0.0) return null
+        val observedKw = packKwh * points / 100.0 / hours
+        return variant.minutesAlongCurve(packKwh, socPercent, open.targetPercent.toDouble(), observedKw)
+    }
 
     companion object {
         /** What the Battery page shows; written by the sampler thread only. */
@@ -172,8 +192,9 @@ internal class ChargeCompanionText(private val res: Context, private val zone: T
         }
         is ChargeDurationResult.Refused -> when (result.reason) {
             ChargeDurationRefusal.AT_TARGET -> res.getString(R.string.charge_live_at_target, live.targetPercent)
-            ChargeDurationRefusal.NO_WATCHED_CHARGE -> res.getString(R.string.charge_live_no_history)
-            ChargeDurationRefusal.MISSING_BAND -> {
+            ChargeDurationRefusal.NO_WATCHED_CHARGE -> live.curveMinutes?.let { curve(live, it) }
+                ?: res.getString(R.string.charge_live_no_history)
+            ChargeDurationRefusal.MISSING_BAND -> live.curveMinutes?.let { curve(live, it) } ?: run {
                 val from = result.bandFromPercent ?: 0
                 val partial = result.partial
                 if (partial != null) {
@@ -188,6 +209,12 @@ internal class ChargeCompanionText(private val res: Context, private val zone: T
             }
         }
     }
+
+    private fun curve(live: ChargeCompanion.Live, minutes: Double): String =
+        res.getString(
+            R.string.charge_live_curve,
+            live.targetPercent, clock(live.computedAtMs + (minutes * MINUTE_MS).toLong()),
+        )
 
     /** The journal's line for a charge that opened with an end time; none without one. */
     fun started(live: ChargeCompanion.Live): String? {

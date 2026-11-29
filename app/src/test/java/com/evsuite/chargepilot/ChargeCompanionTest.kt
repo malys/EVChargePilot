@@ -82,4 +82,23 @@ class ChargeCompanionTest {
         assertTrue(c.observe(t0 + 3 * minute, 49.0, 30f, null).isEmpty())
         assertNull(c.live)
     }
+
+    @Test
+    fun `with no past charge the end comes from the curve at this charge's power`() {
+        val c = ChargeCompanion({ emptyList() }, { 80 }, { Mg4Variant.LONG_RANGE_64 to 61.0 })
+        c.observe(t0, 45.0, 0f, 15.0)
+        // 1 point of 61 kWh in 6 min: 6.1 kW, an AC charge, under the DC curve up to 80 %.
+        val started = c.observe(t0 + 6 * minute, 46.0, 0f, 15.0).single() as ChargeCompanion.Event.Started
+        assertTrue(started.live.result is ChargeDurationResult.Refused)
+        assertEquals(34 * 6.0, checkNotNull(started.live.curveMinutes), 1e-6)
+    }
+
+    @Test
+    fun `the curve slows a fast charge where the pack tapers`() {
+        // 100 kW asked of the 64 kWh pack: the curve caps it from 55 % (123 kW) down to 93 kW at 60 %.
+        val flat = Mg4Variant.LONG_RANGE_64.minutesAlongCurve(61.0, 20.0, 50.0, 100.0)
+        assertEquals(30 * 0.61 / 100.0 * 60.0, flat, 1e-6)
+        val taper = Mg4Variant.LONG_RANGE_64.minutesAlongCurve(61.0, 60.0, 90.0, 100.0)
+        assertTrue(taper > flat)
+    }
 }

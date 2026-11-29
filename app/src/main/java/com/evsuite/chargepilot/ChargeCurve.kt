@@ -22,7 +22,35 @@ enum class Mg4Variant(val usableKwh: Double, val label: String, val defaultAcKw:
     /** Theoretical DC power, kW, at every [ChargeCurve.BAND_PERCENT] of charge from 0 to 100. */
     val dcKw: List<Double> = dc.map(Int::toDouble)
 
+    /** [dcKw] between its points, linear, for [socPercent] in 0..100. */
+    fun dcKwAt(socPercent: Double): Double {
+        val p = socPercent.coerceIn(0.0, 100.0) / ChargeCurve.BAND_PERCENT
+        val i = p.toInt().coerceAtMost(dcKw.size - 2)
+        return dcKw[i] + (dcKw[i + 1] - dcKw[i]) * (p - i)
+    }
+
+    /**
+     * Minutes from [fromPercent] to [toPercent] at the power this charge is drawing now, capped by
+     * the EVKX curve where it tapers: [observedKw] is the charger's or the car's limit today,
+     * the curve says where the pack slows down. One-point steps over [packKwh] at 100 %.
+     */
+    fun minutesAlongCurve(packKwh: Double, fromPercent: Double, toPercent: Double, observedKw: Double): Double {
+        if (packKwh <= 0.0 || observedKw <= 0.0 || toPercent <= fromPercent) return 0.0
+        var minutes = 0.0
+        var soc = fromPercent
+        while (soc < toPercent) {
+            val step = minOf(1.0, toPercent - soc)
+            val kw = minOf(observedKw, dcKwAt(soc + step / 2)).coerceAtLeast(MIN_CURVE_KW)
+            minutes += packKwh * step / 100.0 / kw * 60.0
+            soc += step
+        }
+        return minutes
+    }
+
     companion object {
+        /** The curve's own floor at 100 %: never divide by the 0 the table does not reach. */
+        private const val MIN_CURVE_KW = 1.0
+
         /** The 51 kWh pack peaks at 86 kW; a DC step well above it was drawn by a bigger one. */
         private const val STANDARD_PEAK_KW = 95.0
 

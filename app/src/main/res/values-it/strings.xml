@@ -642,6 +642,7 @@
     <string name="charge_live_until">In ricarica: %1$d %% alle %2$s (tra %3$s e %4$s secondo le tue ricariche precedenti).</string>
     <string name="charge_live_at_target">In ricarica: al limite del %1$d %%.</string>
     <string name="charge_live_no_history">In ricarica: ancora nessun orario di fine — l\'app cronometra una ricarica solo a schermo acceso e non ne ha ancora cronometrata nessuna. Le ricariche notturne avvengono con l\'unità in standby.</string>
+    <string name="charge_live_curve">In ricarica: %1$d %% verso le %2$s — curva EVKX alla potenza assorbita finora; nessuna ricarica cronometrata qui.</string>
     <string name="charge_live_missing_band">In ricarica: nessun orario di fine — l\'app non ha ancora cronometrato una ricarica tra %1$d e %2$d %% a schermo acceso. Le ricariche notturne ci arrivano con l\'unità in standby, quindi la loro durata non è nota.</string>
     <string name="charge_live_partial">In ricarica: %1$d %% alle %2$s (tra %3$s e %4$s secondo le tue ricariche precedenti). Oltre %1$d %%: ancora nessun orario di fine — nessuna ricarica cronometrata lì a schermo acceso.</string>
     <string name="advice_charge_last_stretch">L\'ultimo tratto fino al %1$d %% richiede %2$.1f h, quanto le %3$.1f h precedenti.</string>
