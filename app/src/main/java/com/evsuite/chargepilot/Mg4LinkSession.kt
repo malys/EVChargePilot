@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import com.evsuite.hardware.AppLogger
 
 /**
@@ -46,7 +47,8 @@ internal object Mg4LinkSession {
         val app = context.applicationContext
         if (!registered) {
             registered = runCatching {
-                app.registerReceiver(
+                ContextCompat.registerReceiver(
+                    app,
                     object : BroadcastReceiver() {
                         override fun onReceive(context: Context, intent: Intent) {
                             apply(
@@ -64,6 +66,8 @@ internal object Mg4LinkSession {
                     // can at worst pick the Android Auto split.
                     null,
                     null,
+                    // Exported: the state comes from another app.
+                    ContextCompat.RECEIVER_EXPORTED,
                 )
             }.isSuccess
         }
