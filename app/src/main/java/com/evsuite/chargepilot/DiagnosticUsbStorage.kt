@@ -32,10 +32,15 @@ object DiagnosticUsbStorage {
     private val ignoredNames = setOf("emulated", "self", "container", "enc_emulated", "knox-emulated")
 
     /** Mounted volumes, removable first; primary emulated storage is never offered. */
-    fun roots(context: Context): List<File> = runCatching { discoverRoots(context) }
+    fun roots(context: Context): List<File> = runCatching { discoverRoots(context).map { it.first } }
         .getOrDefault(emptyList())
 
-    private fun discoverRoots(context: Context): List<File> {
+    /** The first volume taken for a stick, for the one-tap export; null when none is. */
+    fun stick(context: Context): File? = runCatching {
+        discoverRoots(context).firstOrNull { it.second }?.first
+    }.getOrNull()
+
+    private fun discoverRoots(context: Context): List<Pair<File, Boolean>> {
         val roots = LinkedHashMap<String, Pair<File, Boolean>>()
 
         fun add(dir: File, removable: Boolean) {
@@ -57,7 +62,6 @@ object DiagnosticUsbStorage {
         return roots.values
             .sortedWith(compareByDescending<Pair<File, Boolean>> { it.second }
                 .thenBy { it.first.name.lowercase() })
-            .map { it.first }
     }
 
     /**

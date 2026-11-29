@@ -116,12 +116,16 @@ class DiagnosticsActivity : PrimaryNavigationActivity() {
         val appContext = applicationContext
         background.execute {
             val roots = DiagnosticUsbStorage.roots(appContext)
+            // As MG4Link: one tap writes to the stick, its root or this app's folder on it.
+            // The stick sorts first; the browser is only for when that one refuses.
+            val stick = DiagnosticUsbStorage.stick(appContext)
+                ?.takeIf { DiagnosticUsbStorage.writableTarget(appContext, it) != null }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (roots.isEmpty()) {
-                    toastLong(R.string.diagnostics_export_no_usb)
-                } else {
-                    chooseDiagnosticDestination(roots)
+                when {
+                    roots.isEmpty() -> toastLong(R.string.diagnostics_export_no_usb)
+                    stick != null -> writeDiagnostic(stick)
+                    else -> chooseDiagnosticDestination(roots)
                 }
             }
         }
