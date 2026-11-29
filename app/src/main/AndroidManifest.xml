@@ -190,6 +190,13 @@
             android:exported="false"
             android:screenOrientation="landscape" />
 
+        <!-- Saved destinations, read-only, for EVTasker's place list; answered only to apps
+             signed with this app's key (FavoritesProvider). -->
+        <provider
+            android:name=".route.FavoritesProvider"
+            android:authorities="${applicationId}.favorites"
+            android:exported="true" />
+
         <activity
             android:name=".NavSplitActivity"
             android:configChanges="uiMode"
