@@ -1522,25 +1522,36 @@ class ChargeStopActivity : AppCompatActivity() {
     private fun sendToAndroidAuto(target: Handoff, mg4Link: Intent, split: Intent) {
         val opened = runCatching { startActivity(mg4Link) }.isSuccess
         if (opened && MapCompanionOverlay.possible(this)) MapCompanionOverlay.show(this, split, untilClosed = true)
-        var spoken = false
-        // MG4Link#78: a phone still connecting gets the command once its session is up.
-        val app = applicationContext
-        val now = opened && Mg4LinkSession.whenConnected(System.currentTimeMillis()) {
-            spoken = Mg4LinkAssistant.navigate(app, target.latitude, target.longitude)
-        }
-        ValidationProbe.record(ValidationQuestion.NAVIGATION_HANDOFF) {
-            "android auto split: MG4Link opened=$opened, assistant command " +
-                "${if (opened && !now) "waiting for the session" else "sent=$spoken"}, nothing sent to the adapter"
-        }
         val place = target.label?.takeIf { it.isNotBlank() }
             ?: String.format(Locale.ROOT, "%.5f, %.5f", target.latitude, target.longitude)
-        announce(
-            when {
-                spoken -> getString(R.string.charge_stop_navigate_android_auto_spoken, place)
-                opened -> getString(R.string.charge_stop_navigate_android_auto, place)
-                else -> getString(R.string.charge_stop_navigate_none)
+        if (!opened) return announce(getString(R.string.charge_stop_navigate_none))
+        announce(getString(R.string.charge_stop_navigate_android_auto, place))
+        val app = applicationContext
+        val credentials = RoutingCredentials.read(this)
+        worker.execute {
+            // The address at the point, for the assistant to hear: the route already sent this
+            // point to the same service, so asking for its address tells it nothing new.
+            val address = credentials?.let {
+                val result = geocode.get(it, OrsGeocode.REVERSE_PATH, OrsGeocode.reverseQuery(target.latitude, target.longitude))
+                (result as? RoutingTransport.Result.Ok)?.let { ok -> OrsGeocode.parse(ok.body) }?.firstOrNull()
+                    ?.label?.let(OrsGeocode::spoken)
             }
-        )
+            runOnUiThread {
+                var spoken = false
+                // MG4Link#78: a phone still connecting gets the command once its session is up.
+                val now = Mg4LinkSession.whenConnected(System.currentTimeMillis()) {
+                    spoken = Mg4LinkAssistant.navigate(app, target.latitude, target.longitude, address)
+                }
+                ValidationProbe.record(ValidationQuestion.NAVIGATION_HANDOFF) {
+                    "android auto split: MG4Link opened, assistant command " +
+                        "${if (!now) "waiting for the session" else "sent=$spoken"} " +
+                        "(${if (address == null) "coordinates" else "address"}), nothing sent to the adapter"
+                }
+                if (spoken && !isFinishing && !isDestroyed) {
+                    announce(getString(R.string.charge_stop_navigate_android_auto_spoken, address ?: place))
+                }
+            }
+        }
     }
 
     /** The adapter refused or is not there: the platform's own channel, one point, as before. */

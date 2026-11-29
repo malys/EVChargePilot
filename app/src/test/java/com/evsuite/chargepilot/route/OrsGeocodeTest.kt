@@ -106,4 +106,18 @@ class OrsGeocodeTest {
         )
         assertEquals("", RoutingTransport.encodeQuery(emptyMap()))
     }
+
+    @Test
+    fun `the address is spoken without the country the phone is already in`() {
+        assertEquals("12 Rue Garance, Labège", OrsGeocode.spoken("12 Rue Garance, Labège, France"))
+        assertEquals("Calle Mayor 1, Madrid, Spain", OrsGeocode.spoken("Calle Mayor 1, Madrid, Spain"))
+    }
+
+    @Test
+    fun `a reverse query asks for the one nearest address at the point`() {
+        val q = OrsGeocode.reverseQuery(43.6045, 1.4442)
+        assertEquals("43.6045", q["point.lat"])
+        assertEquals("1.4442", q["point.lon"])
+        assertEquals("1", q["size"])
+    }
 }

@@ -48,6 +48,26 @@ object OrsGeocode {
      */
     const val AUTOCOMPLETE_PATH = "/pelias/v1/autocomplete"
 
+    /**
+     * Pelias's reverse endpoint: the address at a point. Android Auto's assistant mishears
+     * spoken coordinates ("41.1001" came back as "41,10 feet", 2026-11-29), and hears an
+     * address well, so the command MG4Link speaks is the address when there is one.
+     */
+    const val REVERSE_PATH = "/pelias/v1/reverse"
+
+    /** One answer, the nearest address. The point is the one the route already sent. */
+    fun reverseQuery(latitude: Double, longitude: Double): Map<String, String> = mapOf(
+        "point.lat" to latitude.toString(),
+        "point.lon" to longitude.toString(),
+        "size" to "1",
+    )
+
+    /**
+     * The address as the assistant should hear it: the country dropped, since the phone is in
+     * it already and "France" at the end only gives the recogniser more to get wrong.
+     */
+    fun spoken(label: String): String = label.substringBeforeLast(", France").trim()
+
     /** Under three letters a prefix matches half a country, and every request is quota. */
     const val MIN_SUGGEST_CHARS = 3
 
