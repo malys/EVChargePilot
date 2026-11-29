@@ -2,6 +2,7 @@ package com.evsuite.chargepilot
 
 import android.content.Context
 import com.evsuite.hardware.telemetry.BatteryCapacityConfig
+import com.evsuite.hardware.telemetry.StateOfHealthResult
 import com.evsuite.hardware.telemetry.ChargeStopPlan
 
 /**
@@ -39,12 +40,24 @@ object VehicleSettings {
         val reservePercent: Double = DEFAULT_RESERVE_PERCENT,
         val departurePercent: Double = DEFAULT_DEPARTURE_PERCENT,
         val referenceConsumptionKwhPer100Km: Double = DEFAULT_REFERENCE_CONSUMPTION,
+        /**
+         * The pack's health as this app measured it ([LocalBatteryLearning], Ready only), never
+         * stored. It stands in for the default health so every forecast runs on this pack rather
+         * than a new one; a health the driver typed still wins.
+         */
+        val measuredHealthPercent: Double? = null,
     ) {
+        /** The health forecasts use: the driver's, else the measured one, else 100 %. */
+        val effectiveHealthPercent: Double
+            get() = measuredHealthPercent
+                ?.takeIf { stateOfHealthPercent == DEFAULT_HEALTH_PERCENT && it in HEALTH_RANGE }
+                ?: stateOfHealthPercent
+
         val pack: BatteryCapacityConfig
-            get() = BatteryCapacityConfig(usableCapacityKwhWhenNew, stateOfHealthPercent)
+            get() = BatteryCapacityConfig(usableCapacityKwhWhenNew, effectiveHealthPercent)
 
         /** True while every figure is still the specification sheet's rather than the driver's. */
-        val isDefault: Boolean get() = this == Values()
+        val isDefault: Boolean get() = copy(measuredHealthPercent = null) == Values()
     }
 
     /** Which field a driver has to fix, so the screen can say so instead of failing silently. */
@@ -105,7 +118,9 @@ object VehicleSettings {
             departurePercent = prefs.getFloat(KEY_DEPARTURE, Float.NaN).toDouble(),
             referenceConsumptionKwhPer100Km = prefs.getFloat(KEY_REFERENCE, Float.NaN).toDouble(),
         )
-        return sanitized(stored)
+        val measured = (LocalBatteryLearning.latest?.health as? StateOfHealthResult.Ready)
+            ?.estimate?.stateOfHealthPercent?.value
+        return sanitized(stored).copy(measuredHealthPercent = measured)
     }
 
     /**

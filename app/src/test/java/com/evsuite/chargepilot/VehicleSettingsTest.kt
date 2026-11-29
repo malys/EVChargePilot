@@ -76,4 +76,15 @@ class VehicleSettingsTest {
             1e-9,
         )
     }
+
+    @Test
+    fun `a measured health replaces the default one, never the driver's`() {
+        val measured = VehicleSettings.Values(measuredHealthPercent = 92.0)
+        assertEquals(92.0, measured.effectiveHealthPercent, 1e-9)
+        assertTrue(measured.isDefault)
+        val typed = VehicleSettings.Values(stateOfHealthPercent = 95.0, measuredHealthPercent = 92.0)
+        assertEquals(95.0, typed.effectiveHealthPercent, 1e-9)
+        // Nonsense from a short history is not a pack.
+        assertEquals(100.0, VehicleSettings.Values(measuredHealthPercent = 30.0).effectiveHealthPercent, 1e-9)
+    }
 }
