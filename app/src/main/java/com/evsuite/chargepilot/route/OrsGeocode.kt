@@ -55,12 +55,19 @@ object OrsGeocode {
      */
     const val REVERSE_PATH = "/pelias/v1/reverse"
 
-    /** One answer, the nearest address. The point is the one the route already sent. */
-    fun reverseQuery(latitude: Double, longitude: Double): Map<String, String> = mapOf(
-        "point.lat" to latitude.toString(),
-        "point.lon" to longitude.toString(),
-        "size" to "1",
-    )
+    /**
+     * One answer at the point the route already sent. With [housesOnly], only the `address` layer:
+     * left open, Pelias answers the nearest feature of any kind, often the street itself, and
+     * the assistant hears a street with no number (2026-12-03). Without it, whatever is nearest,
+     * for a point with no numbered address around it.
+     */
+    fun reverseQuery(latitude: Double, longitude: Double, housesOnly: Boolean = false): Map<String, String> =
+        buildMap {
+            put("point.lat", latitude.toString())
+            put("point.lon", longitude.toString())
+            put("size", "1")
+            if (housesOnly) put("layers", "address")
+        }
 
     /**
      * The address as the assistant should hear it: the country dropped, since the phone is in

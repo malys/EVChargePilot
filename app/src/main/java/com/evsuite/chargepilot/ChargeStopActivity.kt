@@ -1531,10 +1531,13 @@ class ChargeStopActivity : AppCompatActivity() {
         worker.execute {
             // The address at the point, for the assistant to hear: the route already sent this
             // point to the same service, so asking for its address tells it nothing new.
-            val address = credentials?.let {
-                val result = geocode.get(it, OrsGeocode.REVERSE_PATH, OrsGeocode.reverseQuery(target.latitude, target.longitude))
-                (result as? RoutingTransport.Result.Ok)?.let { ok -> OrsGeocode.parse(ok.body) }?.firstOrNull()
-                    ?.label?.let(OrsGeocode::spoken)
+            // A numbered address first; the nearest anything only when there is none around.
+            val address = credentials?.let { key ->
+                fun reverse(housesOnly: Boolean) = (geocode.get(
+                    key, OrsGeocode.REVERSE_PATH,
+                    OrsGeocode.reverseQuery(target.latitude, target.longitude, housesOnly),
+                ) as? RoutingTransport.Result.Ok)?.let { ok -> OrsGeocode.parse(ok.body) }?.firstOrNull()
+                (reverse(housesOnly = true) ?: reverse(housesOnly = false))?.label?.let(OrsGeocode::spoken)
             }
             runOnUiThread {
                 var spoken = false

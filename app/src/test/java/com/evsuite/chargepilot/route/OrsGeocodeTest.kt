@@ -119,5 +119,7 @@ class OrsGeocodeTest {
         assertEquals("43.5441", q["point.lat"])
         assertEquals("1.5674", q["point.lon"])
         assertEquals("1", q["size"])
+        assertEquals(null, q["layers"])
+        assertEquals("address", OrsGeocode.reverseQuery(43.5441, 1.5674, housesOnly = true)["layers"])
     }
 }
