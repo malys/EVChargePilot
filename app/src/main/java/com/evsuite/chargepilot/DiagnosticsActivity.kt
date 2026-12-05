@@ -404,6 +404,8 @@ class DiagnosticsActivity : PrimaryNavigationActivity() {
             // given, so a bundle shows what the companion concluded and what it told the driver.
             appendLine("[battery_advice]")
             appendLine("notifications_enabled=${BatteryAdvisor.notificationsEnabled(this@DiagnosticsActivity)}")
+            // Digests count Ready windows only; this shows Provisional and Unavailable as well.
+            appendLine("health_now=${LocalBatteryLearning.refresh(filesDir, VehicleSettings.read(this@DiagnosticsActivity).usableCapacityKwhWhenNew).health}")
             BatteryDigestStore(File(filesDir, BatteryDigestStore.FILE_NAME)).read().takeLast(7)
                 .forEach { appendLine("digest=$it") }
             AdviceJournal.of(filesDir).read().takeLast(20)
