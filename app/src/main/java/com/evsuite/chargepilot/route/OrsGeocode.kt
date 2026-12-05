@@ -71,9 +71,12 @@ object OrsGeocode {
 
     /**
      * The address as the assistant should hear it: the country dropped, since the phone is in
-     * it already and "France" at the end only gives the recogniser more to get wrong.
+     * it already and "France" at the end only gives the recogniser more to get wrong. No commas:
+     * the car's speech engine pauses at each one, and a pause is where the phone may decide the
+     * sentence is over (2026-12-05: the town after "7 Rue du Moulin," and no guidance started).
      */
-    fun spoken(label: String): String = label.substringBeforeLast(", France").trim()
+    fun spoken(label: String): String =
+        label.substringBeforeLast(", France").split(',').joinToString(" ") { it.trim() }.trim()
 
     /** Under three letters a prefix matches half a country, and every request is quota. */
     const val MIN_SUGGEST_CHARS = 3

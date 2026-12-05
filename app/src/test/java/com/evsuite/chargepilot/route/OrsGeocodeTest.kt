@@ -108,9 +108,9 @@ class OrsGeocodeTest {
     }
 
     @Test
-    fun `the address is spoken without the country the phone is already in`() {
-        assertEquals("12 Rue Garance, Labège", OrsGeocode.spoken("12 Rue Garance, Labège, France"))
-        assertEquals("Calle Mayor 1, Madrid, Spain", OrsGeocode.spoken("Calle Mayor 1, Madrid, Spain"))
+    fun `the address is spoken without the country the phone is already in, and without pauses`() {
+        assertEquals("12 Rue Garance Labège", OrsGeocode.spoken("12 Rue Garance, Labège, France"))
+        assertEquals("Calle Mayor 1 Madrid Spain", OrsGeocode.spoken("Calle Mayor 1, Madrid, Spain"))
     }
 
     @Test
