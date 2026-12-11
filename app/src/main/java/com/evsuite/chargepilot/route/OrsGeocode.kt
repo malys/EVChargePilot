@@ -78,6 +78,22 @@ object OrsGeocode {
     fun spoken(label: String): String =
         label.substringBeforeLast(", France").split(',').joinToString(" ") { it.trim() }.trim()
 
+    /**
+     * The reverse answer as the assistant should hear it, the postcode before the town: a street
+     * and a town name the phone does not know for sure are asked back, not driven to
+     * ("7 Rue du Moulin Auzielle", 2026-12-11: "I don't understand"). Null when nothing answered.
+     */
+    fun spokenAddress(json: String): String? = runCatching {
+        val properties = JsonParser.parseString(json).asJsonObject.getAsJsonArray("features")
+            ?.firstOrNull()?.asJsonObject?.getAsJsonObject("properties") ?: return null
+        fun text(key: String) = properties.get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        val label = text("label") ?: return null
+        val postcode = text("postalcode")
+        val locality = text("locality")
+        if (postcode == null || locality == null || postcode in label || ", $locality" !in label) spoken(label)
+        else spoken(label.replaceFirst(", $locality", ", $postcode $locality"))
+    }.getOrNull()
+
     /** Under three letters a prefix matches half a country, and every request is quota. */
     const val MIN_SUGGEST_CHARS = 3
 

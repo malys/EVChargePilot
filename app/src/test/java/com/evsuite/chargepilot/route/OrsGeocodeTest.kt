@@ -114,6 +114,16 @@ class OrsGeocodeTest {
     }
 
     @Test
+    fun `the reverse answer is spoken with its postcode before the town`() {
+        val json = """{"features":[{"properties":{"label":"7 Rue du Moulin, Auzielle, France",
+            "postalcode":"31650","locality":"Auzielle"},"geometry":{"coordinates":[1.56,43.54]}}]}"""
+        assertEquals("7 Rue du Moulin 31650 Auzielle", OrsGeocode.spokenAddress(json))
+        val noPostcode = """{"features":[{"properties":{"label":"7 Rue du Moulin, Auzielle, France"}}]}"""
+        assertEquals("7 Rue du Moulin Auzielle", OrsGeocode.spokenAddress(noPostcode))
+        assertEquals(null, OrsGeocode.spokenAddress("""{"features":[]}"""))
+    }
+
+    @Test
     fun `a reverse query asks for the one nearest address at the point`() {
         val q = OrsGeocode.reverseQuery(43.5441, 1.5674)
         assertEquals("43.5441", q["point.lat"])

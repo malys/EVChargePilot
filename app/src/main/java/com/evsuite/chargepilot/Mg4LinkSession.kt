@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.evsuite.hardware.AppLogger
 
@@ -57,7 +59,9 @@ internal object Mg4LinkSession {
                                 System.currentTimeMillis(),
                             )
                             AppLogger.i(TAG, "session connected=$connected transport=${transport.ifEmpty { "-" }}")
-                            runPending(System.currentTimeMillis())
+                            // 2026-12-11 12:49: a command sent 30 ms after the session came up found
+                            // the phone's channels still opening and MG4Link's voice failed. Let it settle.
+                            if (connected) main.postDelayed({ runPending(System.currentTimeMillis()) }, SETTLE_MS)
                         }
                     },
                     IntentFilter(ACTION_STATE),
@@ -80,6 +84,8 @@ internal object Mg4LinkSession {
             context.sendBroadcast(Intent(ACTION_QUERY).setPackage(MapApps.MG4LINK_PACKAGE), PERMISSION)
         }
     }
+
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     // Main thread only: the receiver and the activity that queues both run there.
     private var pending: (() -> Unit)? = null
@@ -120,5 +126,7 @@ internal object Mg4LinkSession {
             ?: "never answered (MG4Link older than 2.2.8-beta6, absent, or installed after this app)"
 
     internal const val PENDING_MS = 3 * 60_000L
+    /** The phone opens its audio and mic channels within ~1 s of the session (car, 2026-12-11). */
+    private const val SETTLE_MS = 4_000L
     private const val TAG = "CP_MG4LINK"
 }
