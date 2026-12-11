@@ -6,6 +6,12 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- **Android Auto handoff checks that the phone started (MG4Link#104).** In the Android Auto
+  split, Navigate now waits up to 25 s for the phone's guidance as MG4Link relays it. With none,
+  the assistant command goes once more; with none again, the car's own navigation takes the route
+  and the screen says so. Covers a phone without internet, a voice not ready on the first call and
+  a misheard sentence (2026-12-11). Declares MG4Link's `NAVIGATION_UPDATE` permission, which
+  MG4Link's release manifest lacks.
 - **Android Auto lays out beside the companion (MG4Link#69).** With MG4Link 2.2.8-beta2 or
   later, the split companion asks MG4Link to reserve its right quarter (480 px), and Android Auto
   draws in the remaining width instead of under the panel. Withdrawn whenever the panel hides or

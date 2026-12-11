@@ -50,6 +50,13 @@
     <uses-permission android:name="com.allgo.app.androidauto.permission.ASSISTANT_COMMAND" />
     <!-- MG4Link#78: whether an Android Auto session is running, broadcast and queried. -->
     <uses-permission android:name="com.allgo.app.androidauto.permission.SESSION_STATE" />
+    <!-- MG4Link#104: the phone's guidance, proof that an assistant command started a route. MG4Link
+         sends it behind this permission but its release manifest does not declare it, so it is
+         declared here: signature-level, and both apps carry the platform key on the car. -->
+    <permission
+        android:name="com.andrerinas.headunitrevived.permission.NAVIGATION_UPDATE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.andrerinas.headunitrevived.permission.NAVIGATION_UPDATE" />
 
     <!-- Reads whether a phone is linked, so the Android Auto split falls back to MG4 Navigator
          with the phone off; reviewed in .github/security/permission-allowlist.txt. -->
