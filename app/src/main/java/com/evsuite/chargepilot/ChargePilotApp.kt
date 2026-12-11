@@ -18,6 +18,8 @@ class ChargePilotApp : Application() {
         SplitScreenProbe.watch(this)
         // MG4Link#78: its Android Auto session state, the split's first reason to pick it.
         Mg4LinkSession.listen(this)
+        // MG4Link#104: the phone's guidance, the proof an assistant command started a route.
+        Mg4LinkGuidance.listen(this)
         // Leftover quarantine copies and cut writes; off the main thread, a few file deletes.
         Thread({ runCatching { StorageHygiene.sweep(filesDir, System.currentTimeMillis()) } },
             "chargepilot-hygiene").start()

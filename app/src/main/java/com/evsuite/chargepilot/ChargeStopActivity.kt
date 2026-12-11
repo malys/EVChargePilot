@@ -7,10 +7,12 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.ServiceConnection
 import android.os.Bundle
+import android.os.Handler
 import android.text.style.AbsoluteSizeSpan
 import android.text.Spanned
 import android.text.SpannableString
 import android.os.IBinder
+import android.os.Looper
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -66,6 +68,9 @@ class ChargeStopActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityChargeStopBinding
 
+    /** Counts Navigate taps sent to the phone: a later one cancels the earlier one's follow-up. */
+    private var assistantHandoffs = 0
+    private val confirmHandler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "chargepilot-charge-stop")
     }
@@ -267,6 +272,7 @@ class ChargeStopActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        confirmHandler.removeCallbacksAndMessages(null)
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -1334,7 +1340,12 @@ class ChargeStopActivity : AppCompatActivity() {
         NavLegs.disarm()
         // Read here, on the main thread: the worker below must not race a road being chosen.
         val split = splitRoads(target)
-        MapApps.androidAutoMap(this)?.let { return sendToAndroidAuto(target, it, split) }
+        MapApps.androidAutoMap(this)?.let { return sendToAndroidAuto(target, it, split, uri) }
+        sendToCar(target, split, uri)
+    }
+
+    /** The car's own navigation through the adapter, with the platform's `geo:` as the last rung. */
+    private fun sendToCar(target: Handoff, split: Intent, uri: String) {
         // Off the main thread, and not as a nicety: the adapter's transaction is not `oneway`
         // and it fans out to every registered listener while holding the lock on its callback
         // list, so this call waits for the navigation app to come back.
@@ -1519,7 +1530,7 @@ class ChargeStopActivity : AppCompatActivity() {
      * Navigator would guide in the background, a second voice under Google Maps. Android Auto
      * takes no destination from the head unit either, so the place is shown to be dictated.
      */
-    private fun sendToAndroidAuto(target: Handoff, mg4Link: Intent, split: Intent) {
+    private fun sendToAndroidAuto(target: Handoff, mg4Link: Intent, split: Intent, uri: String) {
         val opened = runCatching { startActivity(mg4Link) }.isSuccess
         if (opened && MapCompanionOverlay.possible(this)) MapCompanionOverlay.show(this, split, untilClosed = true)
         val place = target.label?.takeIf { it.isNotBlank() }
@@ -1541,9 +1552,11 @@ class ChargeStopActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 var spoken = false
+                val handoff = ++assistantHandoffs
                 // MG4Link#78: a phone still connecting gets the command once its session is up.
                 val now = Mg4LinkSession.whenConnected(System.currentTimeMillis()) {
                     spoken = Mg4LinkAssistant.navigate(app, target.latitude, target.longitude, address)
+                    if (spoken) confirmPhoneGuidance(handoff, target, split, uri, address, System.currentTimeMillis(), retried = false)
                 }
                 ValidationProbe.record(ValidationQuestion.NAVIGATION_HANDOFF) {
                     "android auto split: MG4Link opened, assistant command " +
@@ -1555,6 +1568,41 @@ class ChargeStopActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * The assistant command is a sentence spoken to the phone: it fails without internet on the
+     * phone, when the head unit's voice is not ready, or when the assistant mishears it
+     * (2026-12-11). Only the phone's guidance proves it worked, so with none after
+     * [PHONE_GUIDANCE_WAIT_MS] the command goes once more, and with none after that the car's own
+     * navigation takes the route: offline, and the only way left to start guidance.
+     */
+    private fun confirmPhoneGuidance(
+        handoff: Int, target: Handoff, split: Intent, uri: String, address: String?, sentAtMs: Long, retried: Boolean,
+    ) {
+        confirmHandler.postDelayed({
+            // A newer tap owns the handoff; a closed screen has no worker left for the adapter.
+            if (handoff != assistantHandoffs || isFinishing || isDestroyed) return@postDelayed
+            val guided = Mg4LinkGuidance.guidedSince(sentAtMs)
+            ValidationProbe.record(ValidationQuestion.NAVIGATION_HANDOFF) {
+                "android auto split: phone guiding=$guided ${PHONE_GUIDANCE_WAIT_MS / 1000} s after the " +
+                    "${if (retried) "second" else "first"} assistant command"
+            }
+            when {
+                guided -> Unit
+                !retried -> Mg4LinkSession.whenConnected(System.currentTimeMillis()) {
+                    if (Mg4LinkAssistant.navigate(applicationContext, target.latitude, target.longitude, address)) {
+                        confirmPhoneGuidance(handoff, target, split, uri, address, System.currentTimeMillis(), retried = true)
+                    } else {
+                        sendToCar(target, split, uri)
+                    }
+                }
+                else -> {
+                    announce(getString(R.string.charge_stop_navigate_android_auto_failed))
+                    sendToCar(target, split, uri)
+                }
+            }
+        }, PHONE_GUIDANCE_WAIT_MS)
     }
 
     /** The adapter refused or is not there: the platform's own channel, one point, as before. */
@@ -1734,5 +1782,8 @@ class ChargeStopActivity : AppCompatActivity() {
          */
         const val GUIDANCE_POLLS = 16
         const val GUIDANCE_POLL_MS = 500L
+
+        /** How long the phone gets to start guiding after an assistant command: about 10 s on the car when it works. */
+        const val PHONE_GUIDANCE_WAIT_MS = 25_000L
     }
 }

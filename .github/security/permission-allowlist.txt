@@ -69,6 +69,11 @@ com.allgo.app.androidauto.permission.ASSISTANT_COMMAND
 # boolean and a transport name only: nothing about the phone. Picks the split's map and holds
 # Navigate's assistant command until the session is up.
 com.allgo.app.androidauto.permission.SESSION_STATE
+# MG4Link#104, 2026-12-11, owner decision: in the Android Auto split, the phone's guidance as
+# MG4Link relays it proves an assistant command started a route; without it the command is sent
+# again, then the car's navigation takes the route. Signature-level, declared here because
+# MG4Link's release manifest does not. Reads the remaining route distance only.
+com.andrerinas.headunitrevived.permission.NAVIGATION_UPDATE
 # 2026-11-27, owner report: with the phone off the Android Auto split showed MG4Link's home
 # screen instead of MG4 Navigator. Install-time (normal). Reads only whether a hands-free or audio
 # link is connected; no device name, address, scan or connection is made.
