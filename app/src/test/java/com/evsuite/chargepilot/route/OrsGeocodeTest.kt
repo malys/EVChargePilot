@@ -114,6 +114,16 @@ class OrsGeocodeTest {
     }
 
     @Test
+    fun `the reverse answer is spoken with its postcode before the town`() {
+        val json = """{"features":[{"properties":{"label":"12 Rue des Lilas, Toulouse, France",
+            "postalcode":"31000","locality":"Toulouse"},"geometry":{"coordinates":[1.44,43.60]}}]}"""
+        assertEquals("12 Rue des Lilas 31000 Toulouse", OrsGeocode.spokenAddress(json))
+        val noPostcode = """{"features":[{"properties":{"label":"12 Rue des Lilas, Toulouse, France"}}]}"""
+        assertEquals("12 Rue des Lilas Toulouse", OrsGeocode.spokenAddress(noPostcode))
+        assertEquals(null, OrsGeocode.spokenAddress("""{"features":[]}"""))
+    }
+
+    @Test
     fun `a reverse query asks for the one nearest address at the point`() {
         val q = OrsGeocode.reverseQuery(43.6045, 1.4442)
         assertEquals("43.6045", q["point.lat"])

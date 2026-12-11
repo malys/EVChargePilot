@@ -1547,8 +1547,8 @@ class ChargeStopActivity : AppCompatActivity() {
                 fun reverse(housesOnly: Boolean) = (geocode.get(
                     key, OrsGeocode.REVERSE_PATH,
                     OrsGeocode.reverseQuery(target.latitude, target.longitude, housesOnly),
-                ) as? RoutingTransport.Result.Ok)?.let { ok -> OrsGeocode.parse(ok.body) }?.firstOrNull()
-                (reverse(housesOnly = true) ?: reverse(housesOnly = false))?.label?.let(OrsGeocode::spoken)
+                ) as? RoutingTransport.Result.Ok)?.let { ok -> OrsGeocode.spokenAddress(ok.body) }
+                reverse(housesOnly = true) ?: reverse(housesOnly = false)
             }
             runOnUiThread {
                 var spoken = false
