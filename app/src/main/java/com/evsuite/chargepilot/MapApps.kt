@@ -197,6 +197,14 @@ object MapApps {
     internal fun mapOnTop(tasks: List<String>?, mapPackage: String?): Boolean =
         mapPackage != null && tasks?.firstOrNull()?.substringBefore('/') == mapPackage
 
+    /**
+     * The map the split stands beside now: whichever of [maps] is focused, else [current].
+     * A phone with no data never hands Android Auto the place, so the driver opens MG4 Navigator
+     * instead (2026-12-18) and the split must follow rather than leave it full screen.
+     */
+    internal fun followedMap(tasks: List<String>?, current: String?, maps: List<String>): String? =
+        tasks?.firstOrNull()?.substringBefore('/')?.takeIf { it in maps } ?: current
+
     /** Whether the app a geo: intent resolves to does anything with the place. */
     internal fun takesDestination(resolvedPackage: String?): Boolean =
         resolvedPackage != null && resolvedPackage != MG4LINK_PACKAGE

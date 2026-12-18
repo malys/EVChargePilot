@@ -8,6 +8,29 @@ import org.junit.Test
 class MapAppsTest {
 
     @Test
+    fun `the Android Auto split follows the driver to MG4 Navigator and back`() {
+        val maps = listOf(MapApps.MG4LINK_PACKAGE, "com.telenav.app.arp")
+        val navigator = listOf("com.telenav.app.arp/com.telenav.arp.module.map.MainActivity")
+        org.junit.Assert.assertEquals(
+            "com.telenav.app.arp", MapApps.followedMap(navigator, MapApps.MG4LINK_PACKAGE, maps),
+        )
+        org.junit.Assert.assertEquals(
+            MapApps.MG4LINK_PACKAGE,
+            MapApps.followedMap(listOf("${MapApps.MG4LINK_PACKAGE}/x.Main"), "com.telenav.app.arp", maps),
+        )
+        // Anything else on top, or no answer, keeps the current map: the window just hides.
+        org.junit.Assert.assertEquals(
+            MapApps.MG4LINK_PACKAGE, MapApps.followedMap(listOf("com.android.camera/.C"), MapApps.MG4LINK_PACKAGE, maps),
+        )
+        org.junit.Assert.assertEquals(MapApps.MG4LINK_PACKAGE, MapApps.followedMap(null, MapApps.MG4LINK_PACKAGE, maps))
+        // Armed beside Navigator alone, MG4Link coming up is not followed.
+        org.junit.Assert.assertEquals(
+            "com.telenav.app.arp",
+            MapApps.followedMap(listOf("${MapApps.MG4LINK_PACKAGE}/x.Main"), "com.telenav.app.arp", emptyList()),
+        )
+    }
+
+    @Test
     fun `a geo intent that lands on MG4Link carries no destination`() {
         assertFalse(MapApps.takesDestination(MapApps.MG4LINK_PACKAGE))
         assertFalse(MapApps.takesDestination(null))

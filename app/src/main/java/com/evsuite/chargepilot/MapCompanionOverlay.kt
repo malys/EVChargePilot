@@ -78,6 +78,9 @@ internal object MapCompanionOverlay {
     private var params: WindowManager.LayoutParams? = null
     private var attached = false
     private var mapPackage: String? = null
+
+    /** The maps the split may follow: MG4Link and MG4 Navigator once armed for Android Auto. */
+    private var followable: List<String> = emptyList()
     private var shownAt = 0L
     private var lastGuidingAt: Long? = null
     private var guidanceReadAt = 0L
@@ -151,6 +154,7 @@ internal object MapCompanionOverlay {
             mapPackage = MapApps.splitMap(app)?.component?.packageName
             shownAt = SystemClock.elapsedRealtime()
             waitingForPhone = waitForPhone && mapPackage != MapApps.MG4LINK_PACKAGE
+            followable = followableMaps(app)
             lastGuidingAt = null
             shows = 0
             guidingHeard = false
@@ -173,6 +177,7 @@ internal object MapCompanionOverlay {
                     if (runCatching { app.startActivity(link) }.isSuccess) {
                         waitingForPhone = false
                         mapPackage = link.component?.packageName
+                        followable = followableMaps(app)
                         note("phone linked ${now - shownAt} ms after the tap, map=$mapPackage")
                         // Still attached, so place() sees no change: ask MG4Link#69's margin here.
                         reserveMargin(app, reserve = true)
@@ -193,6 +198,13 @@ internal object MapCompanionOverlay {
                 }
             }
             val tasks = MapApps.recentTasks(app)
+            MapApps.followedMap(tasks, mapPackage, followable).takeIf { it != mapPackage }?.let { next ->
+                // Over the window's own map, so it stays attached: only MG4Link's margin changes.
+                if (attached) reserveMargin(app, reserve = false)
+                note("map switched $mapPackage -> $next")
+                mapPackage = next
+                if (attached) reserveMargin(app, reserve = true)
+            }
             place(MapApps.mapOnTop(tasks, mapPackage), tasks)
             if (this@MapCompanionOverlay.app == null) return
             recorder?.latest?.takeIf { attached && it.timestampMs != renderedAt }?.let {
@@ -202,6 +214,10 @@ internal object MapCompanionOverlay {
             main.postDelayed(this, POLL_MS)
         }
     }
+
+    private fun followableMaps(context: Context): List<String> =
+        if (mapPackage != MapApps.MG4LINK_PACKAGE) emptyList()
+        else listOfNotNull(MapApps.MG4LINK_PACKAGE, MapApps.installedPackage(context))
 
     /** Adds or removes the window; removed, it takes no touch either. */
     private fun place(onMap: Boolean, tasks: List<String>?) {
