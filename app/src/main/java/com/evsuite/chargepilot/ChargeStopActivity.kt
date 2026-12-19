@@ -242,6 +242,48 @@ class ChargeStopActivity : AppCompatActivity() {
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_CHOOSE_DESTINATION, false)) {
             destination.launch(DestinationActivity.intent(this))
         }
+        if (savedInstanceState == null && intent.action == ACTION_NAVIGATE) {
+            intent.getStringExtra(EXTRA_DESTINATION)?.trim()?.takeIf { it.isNotEmpty() }?.let(::navigateTo)
+        }
+    }
+
+    /**
+     * Another app's Navigate (an EVTasker rule): no plan, the destination goes straight to the map
+     * the Navigate button would pick, MG4Link or MG4 Navigator. "lat,lon" is used as is; any other
+     * text is geocoded and the best answer taken, since nobody is there to choose among them.
+     */
+    private fun navigateTo(text: String) {
+        val point = text.split(',').takeIf { it.size == 2 }?.let { (lat, lon) ->
+            val latitude = lat.trim().toDoubleOrNull()
+            val longitude = lon.trim().toDoubleOrNull()
+            if (latitude != null && longitude != null && latitude in -90.0..90.0 && longitude in -180.0..180.0) {
+                OrsGeocode.Place(text, longitude, latitude)
+            } else {
+                null
+            }
+        }
+        ValidationProbe.record(ValidationQuestion.NAVIGATION_HANDOFF) {
+            "navigate asked by another app: ${if (point != null) "point" else "address, geocoded here"}"
+        }
+        if (point != null) return handOffUnplanned(point)
+        val credentials = RoutingCredentials.read(this)
+            ?: return announce(getString(R.string.charge_stop_not_configured))
+        val near = LocationSource.lastKnown(this)
+        announce(getString(R.string.charge_stop_searching))
+        worker.execute {
+            val result = geocode.get(credentials, OrsGeocode.PATH, OrsGeocode.query(text, near))
+            val place = (result as? RoutingTransport.Result.Ok)?.let { OrsGeocode.parse(it.body).firstOrNull() }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (place != null) handOffUnplanned(place) else announce(getString(R.string.charge_stop_no_results))
+            }
+        }
+    }
+
+    private fun handOffUnplanned(place: OrsGeocode.Place) {
+        binding.chooseDestinationAction.text = getString(R.string.charge_stop_action_destination_chosen, place.label)
+        renderUnplannedHandoff(place)
+        navigate()
     }
 
     override fun onStart() {
@@ -1744,6 +1786,12 @@ class ChargeStopActivity : AppCompatActivity() {
     internal companion object {
         /** The split screen's destination button: this screen opens on its chooser. */
         const val EXTRA_CHOOSE_DESTINATION = "charge_stop.choose_destination"
+
+        /** Exported through the NavigateRequest alias; EVTasker's Navigate action sends it. */
+        const val ACTION_NAVIGATE = "com.evsuite.chargepilot.action.NAVIGATE"
+
+        /** "lat,lon" or an address. */
+        const val EXTRA_DESTINATION = "destination"
         private const val EXTRA_PREVIEW_SOC = "preview.soc"
         private const val EXTRA_PREVIEW_RANGE = "preview.range"
         const val HISTORY_FILE = "trips.json"

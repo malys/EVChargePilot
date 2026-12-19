@@ -187,6 +187,18 @@
             android:exported="false"
             android:screenOrientation="landscape" />
 
+        <!-- EVTasker's Navigate action: a destination straight to the map, no plan. Open to any
+             app, like the map's own geo: entry; navigation is not a driving or safety write. -->
+        <activity-alias
+            android:name=".NavigateRequest"
+            android:exported="true"
+            android:targetActivity=".ChargeStopActivity">
+            <intent-filter>
+                <action android:name="com.evsuite.chargepilot.action.NAVIGATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <activity
             android:name=".DestinationActivity"
             android:exported="false"
