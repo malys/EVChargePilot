@@ -6,6 +6,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- **Navigate requests from other apps.** EVTasker's Navigate action hands its destination over
+  (`com.evsuite.chargepilot.action.NAVIGATE`, extra `destination`: "lat,lon" or an address).
+  No plan: an address is geocoded and the best answer taken, then the destination goes to
+  MG4Link or MG4 Navigator as the Navigate button would send it.
 - **Android Auto handoff checks that the phone started (MG4Link#104).** In the Android Auto
   split, Navigate now waits up to 25 s for the phone's guidance as MG4Link relays it. With none,
   the assistant command goes once more; with none again, the car's own navigation takes the route
