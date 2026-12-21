@@ -50,7 +50,7 @@ class EcoCoach(context: Context) {
     private var lastComputedAtMs = 0L
     private var verdict = EcoVerdict(Provenanced.unavailable(UnavailableReason.MODEL_NOT_TRAINED))
 
-    private var spokenLine: String? = null
+    private var spokenKey: String? = null
     private var lastSpokeAtMs = 0L
 
     /** Fits CP-052's model from the current bounded history. Call on a worker thread. */
@@ -88,7 +88,7 @@ class EcoCoach(context: Context) {
         monitor.reset()
         lastComputedAtMs = 0L
         verdict = EcoVerdict(Provenanced.unavailable(UnavailableReason.MODEL_NOT_TRAINED))
-        spokenLine = null
+        spokenKey = null
     }
 
     /** The band, as a word. An em dash when the model refused, never a cheerful default. */
@@ -122,7 +122,11 @@ class EcoCoach(context: Context) {
     fun harshShare(): Double? = monitor.harshSharePercent()
 
     /**
-     * Says the line when it has become a different line.
+     * Says the line when the advice has become different advice.
+     *
+     * Different advice, not a different sentence: the speeds in the sentence are a three-minute
+     * mean, so on a motorway they drift by a km/h or two every recompute and the old text test
+     * let the voice repeat the same advice at every cooldown (owner, long trip 2026-12-21).
      *
      * It speaks advice and nothing else: the waiting line [line] draws is there to be read, and
      * a voice announcing that it has nothing to announce is the coach drivers switch off.
@@ -132,11 +136,13 @@ class EcoCoach(context: Context) {
      */
     @Synchronized
     fun speak(verdict: EcoVerdict, speedKmh: Float?, nowMs: Long) {
-        val line = sentence(verdict.advice ?: return, spoken = true)
+        val advice = verdict.advice ?: return
+        val line = sentence(advice, spoken = true)
         if (line == null || !voiceEnabled(app) || !adviceEnabled(app)) return
         if (speedKmh == null || speedKmh <= MOVING_KMH) return
-        if (line == spokenLine || nowMs - lastSpokeAtMs < SPEAK_COOLDOWN_MS) return
-        spokenLine = line
+        val key = spokenKey(advice)
+        if (key == spokenKey || nowMs - lastSpokeAtMs < SPEAK_COOLDOWN_MS) return
+        spokenKey = key
         lastSpokeAtMs = nowMs
         EcoVoice.say(app, line, EcoVoice.Origin.COACH)
     }
@@ -167,8 +173,25 @@ class EcoCoach(context: Context) {
         /** The drift line's cadence, for the same reason: a figure that moves is a figure ignored. */
         private const val RECOMPUTE_MS = 30_000L
 
-        /** Two minutes between two spoken lines, however often the advice changes. */
-        private const val SPEAK_COOLDOWN_MS = 120_000L
+        /**
+         * Ten minutes between two spoken lines, however often the advice changes. Two minutes
+         * was too talkative on a long trip (owner, 2026-12-21). A calibration knob.
+         */
+        private const val SPEAK_COOLDOWN_MS = 600_000L
+
+        /** The cruise advice counts as new only when its proposed speed moves by this step. */
+        private const val SPOKEN_SPEED_STEP_KMH = 10.0
+
+        /**
+         * What the voice compares to decide the advice changed: the lever and, for a cruise, the
+         * proposed speed rounded to [SPOKEN_SPEED_STEP_KMH]. The saving is left out on purpose:
+         * it moves with the mean speed and the temperature, and is not new advice.
+         */
+        fun spokenKey(advice: EcoAdvice): String = when (advice.lever) {
+            EcoLever.CRUISE_SPEED ->
+                "cruise:" + ((advice.toSpeedKmh ?: 0.0) / SPOKEN_SPEED_STEP_KMH).roundToInt()
+            EcoLever.STEADINESS -> "steadiness"
+        }
 
         private const val DASH = "—"
 
