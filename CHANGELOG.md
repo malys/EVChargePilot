@@ -4,7 +4,33 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
+
+- **A favourites manager.** A Manage button beside the saved places opens its own screen: rename
+  a favourite, put the list in the driver's order, remove one after a confirmation, and save the
+  car's current position under a typed name. Older builds and the settings file read the list as
+  before.
+- **Favourites shared with EVTasker, read-only.** `content://<applicationId>.favorites/places`
+  lists the saved destinations in the driver's order, answered only to an app signed with this
+  app's key.
+- **The plan rates each road at its speeds and today's temperature.** Each road is rated section
+  by section at the routing speeds and the outside temperature: the driver's fitted model where it
+  holds, else the larger of the driver's rate and a physics model. Never lower than what the driver
+  spends. It used to apply the trip-history average, mostly town, to every road.
+- **Forecasts run on the measured pack health.** Once the state-of-health estimate is Ready
+  (three windows), it replaces the default 100 % in every forecast. A health typed by the driver
+  still wins; nothing measured is written to the settings.
+- **Battery health from the first window.** The screen shows a provisional figure, "provisional,
+  n of 3", until three windows are in. It is never offered to the settings.
+- **A charge end time from the EVKX curve.** A charge with no past charge through its band now
+  gets an end time from the declared pack's DC curve, capped at the power drawn so far, and says so.
+- **One tap writes the diagnostic bundle to the USB stick.** The export goes straight to the first
+  removable volume that takes it; the folder browser is offered only when no stick does. The bundle
+  also prints the live health result (`health_now=`), provisional windows included.
+- **The split's eco ring turns red on a hard acceleration or a hard stop (CP-097),** held 3 s from
+  the last hard second (2,5 m/s² either sign).
 
 - **Navigate requests from other apps.** EVTasker's Navigate action hands its destination over
   (`com.evsuite.chargepilot.action.NAVIGATE`, extra `destination`: "lat,lon" or an address).
@@ -44,11 +70,24 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Changed
 
-- **Android Auto destination spoken as coordinates, with the assistant's reply (MG4Link#71).**
-  Navigate in the Android Auto split sends only `lat`/`lon` to MG4Link's `ASSISTANT_COMMAND`, no
-  longer the place's name: MG4Link speaks a name in preference to coordinates, and odd names are
-  what the phone's assistant mishears. `speakReply` is now on, so the driver hears what the
-  assistant understood; the radio pauses only while it answers.
+- **Android Auto destination spoken as an address, with the assistant's reply (MG4Link#71).**
+  Navigate in the Android Auto split hands MG4Link's `ASSISTANT_COMMAND` the numbered street
+  address at the point (number, street, postcode, town, no commas), never a charger's name, with
+  `lat`/`lon` as MG4Link's fallback. Spoken coordinates came back corrupted, and a comma is a pause
+  where the assistant may end the sentence. A command queued at the session's start waits 4 s for
+  the phone to settle. `speakReply` is on, so the driver hears what the assistant understood; the
+  radio pauses only while it answers.
+- **The split follows the map the driver uses.** With no phone linked, the Android Auto split and
+  Navigate use MG4 Navigator. When the phone links later (Android Auto session from MG4Link, else
+  the head unit's hands-free or audio-sink link), the split moves to MG4Link. If the driver opens
+  MG4 Navigator instead, the split follows it rather than hiding, and withdraws MG4Link's margin.
+- **Split view: gauges first.** The battery ring and clock, then the consumption arc and eco ring
+  side by side, then the route card. The eco figure turns green from 70, orange under 50.
+- **Charge curve by panel:** DC above, AC below, each on its own kW scale.
+- **The eco voice repeats advice only when the advice changes.** Spoken lines are compared on the
+  lever and the proposed speed in 10 km/h steps, not on the sentence, and spaced by ten minutes.
+  On a motorway the same advice was said again at every two-minute cooldown.
+- EVHardware 1.27.1.
 
 - **Settings fit the panel.** The language button moves to the top bar, the preference column
   gets a Navigation heading, and the long texts are shorter (eco note, navigation switches,
@@ -79,6 +118,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
   *not trained*. Speed² now comes from the physics there (EVHardware `d79f758`).
 - **Navigation: "sent" no longer claimed when MG4Link took the place.** MG4Link answers `geo:`
   and drops the destination, so the fallback reported it sent; it now goes on to MG4 Navigator.
+- **Sharp launcher icon on the head unit.** The icon was a 72 px bitmap scaled up in the launcher.
+- **Split: the MG4Link margin permission is reported.** On API 28 MG4Link's `RESERVE_MARGIN` is
+  granted only when MG4Link was installed first; the diagnostic now says whether it was. Reinstall
+  ChargePilot after MG4Link if it was not.
 
 ## [0.3.0] - 2026-11-19
 
