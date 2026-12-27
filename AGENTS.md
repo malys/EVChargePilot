@@ -49,7 +49,9 @@ workspace MIT default. EVHardware remains separately licensed.
 ## Security
 
 - The stable manifest has no overlay, install or boot capability. `INTERNET` and
-  `ACCESS_FINE/COARSE_LOCATION` are declared for route planning only, under CP-043
+  `ACCESS_FINE/COARSE_LOCATION` are declared for route planning, under CP-043, and read while a
+  trip is recorded (CP-101): the height, and the place rounded to 0.01° (about 1 km). Those places
+  live in `trips.json` and `known-routes.txt`, app-private. Never export, log or bundle one. CP-043
   (`analysis/CP-043_network_and_location.md`): one HTTP entry point (`RoutingTransport`),
   `https` plus a single-host allowlist on the initial URL and every redirect hop, the key in a
   header and never a query string, no key in the APK, and no telemetry, trip or identifier on

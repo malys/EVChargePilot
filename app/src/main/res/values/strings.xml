@@ -310,6 +310,7 @@ This charge reaches about %4$s at that rate</string>
 %2$s km · %3$d min · climb %4$s m · descent %5$s m
 Spending %6$s %% per km</string>
     <string name="charge_stop_grade">Climb and descent: an estimated %1$s %% of charge, ± %2$s. Modelled from the route profile, never measured.</string>
+    <string name="charge_stop_known">Costed on %1$d past drive(s) of this road</string>
     <!-- CP-049. Every saving is stated with the delay it costs, in the same sentence. -->
     <string name="route_what_if_row">%1$d km/h over %2$s km · +%3$d min · saves an estimated %4$s to %5$s %% of charge</string>
     <string name="route_what_if_unavailable_model">Slowing down: no comparison yet. Your recorded trips do not fit a consumption model yet; the diagnostic export says why.</string>
@@ -721,6 +722,9 @@ Spending %6$s %% per km</string>
     <string name="nav_split_no_guidance">No guidance running</string>
     <string name="nav_split_margin">≈ %1$s km · %2$s %% on arrival</string>
     <string name="nav_split_margin_short">Range shorter than the distance left</string>
+    <string name="nav_split_margin_known">≈ %1$s %% on arrival · known road</string>
+    <string name="nav_split_margin_phone">≈ %1$s %% on arrival · MG4Link</string>
+    <string name="nav_split_trip">Trip %1$s</string>
     <string name="nav_split_battery">Battery %1$s</string>
     <string name="nav_split_consumption_span">kWh/100 km · %1$.0f km</string>
     <string name="nav_split_consumption_value">%1$.1f kWh/100 km</string>

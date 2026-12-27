@@ -4,6 +4,7 @@ import android.content.Context
 import com.evsuite.chargepilot.route.OrsDirections
 import com.evsuite.hardware.saic.SaicNav
 import com.evsuite.hardware.telemetry.PlanDrift
+import com.evsuite.hardware.telemetry.SocCurve
 import java.util.Locale
 
 /**
@@ -23,7 +24,8 @@ import java.util.Locale
  * name. None of it is needed — the drift arithmetic wants distances and the what-if wants
  * durations — and all of it would be a trip's itinerary sitting in a preferences file that a
  * diagnostic bundle walks past. What remains is a distance, a charge, two rates and a list of
- * number pairs, which describes no particular journey.
+ * number pairs — section lengths and durations, distances and charge — which describes no
+ * particular journey.
  *
  * Ordinary app-private preferences and a compact text encoding rather than JSON: the sections are
  * two doubles each, a reflective serialiser would need a `-keep` rule to survive R8, and this
@@ -55,6 +57,8 @@ object FollowedPlan {
      * @param toStop whether the leg ends at a charging stop rather than at the destination.
      * @param shaped whether the handoff carried shape points, so the car's remaining distance is
      *   to the next of them rather than to the end of the leg.
+     * @param curve where along the leg its charge goes; null when the plan could not say.
+     * @param curveMeasured whether [curve] comes from past drives of this road, not from a model.
      */
     data class Values(
         val committedAtMs: Long,
@@ -63,6 +67,8 @@ object FollowedPlan {
         val sections: List<OrsDirections.Section>,
         val toStop: Boolean,
         val shaped: Boolean = false,
+        val curve: SocCurve? = null,
+        val curveMeasured: Boolean = false,
     )
 
     fun write(context: Context, values: Values) {
@@ -77,6 +83,8 @@ object FollowedPlan {
             .putBoolean(KEY_TO_STOP, values.toStop)
             .putBoolean(KEY_SHAPED, values.shaped)
             .putString(KEY_SECTIONS, encode(values.sections))
+            .putString(KEY_CURVE, encodeCurve(values.curve))
+            .putBoolean(KEY_CURVE_MEASURED, values.curveMeasured)
             .apply()
     }
 
@@ -110,6 +118,8 @@ object FollowedPlan {
             sections = decode(prefs.getString(KEY_SECTIONS, null)),
             toStop = prefs.getBoolean(KEY_TO_STOP, false),
             shaped = prefs.getBoolean(KEY_SHAPED, false),
+            curve = decodeCurve(prefs.getString(KEY_CURVE, null)),
+            curveMeasured = prefs.getBoolean(KEY_CURVE_MEASURED, false),
         )
     }
 
@@ -195,6 +205,17 @@ object FollowedPlan {
         return sections
     }
 
+    /** `km:percent` pairs, the same way. */
+    internal fun encodeCurve(curve: SocCurve?): String = curve?.let {
+        it.km.indices.joinToString(";") { at -> String.format(Locale.ROOT, "%.2f:%.3f", it.km[at], it.percent[at]) }
+    }.orEmpty()
+
+    internal fun decodeCurve(text: String?): SocCurve? = runCatching {
+        val pairs = text.orEmpty().split(';').map { part -> part.split(':').map { it.toDouble() } }
+        require(pairs.all { it.size == 2 && it.all(Double::isFinite) })
+        SocCurve(pairs.map { it[0] }, pairs.map { it[1] })
+    }.getOrNull()
+
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
@@ -209,4 +230,6 @@ object FollowedPlan {
     private const val KEY_TO_STOP = "to_stop"
     private const val KEY_SHAPED = "shaped"
     private const val KEY_SECTIONS = "sections"
+    private const val KEY_CURVE = "curve"
+    private const val KEY_CURVE_MEASURED = "curve_measured"
 }

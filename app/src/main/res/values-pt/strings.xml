@@ -292,6 +292,7 @@
     <string name="charge_stop_chain_searches">%1$d pesquisa(s) de carregadores, uma por paragem.</string>
     <string name="charge_stop_detail">%1$s\n%2$s km · %3$d min · subida %4$s m · descida %5$s m\nGasto %6$s %% por km</string>
     <string name="charge_stop_grade">Subida e descida: cerca de %1$s %% de carga estimados, ± %2$s. Modelado a partir do perfil da rota, nunca medido.</string>
+    <string name="charge_stop_known">Calculado com %1$d viagem(ns) anterior(es) neste percurso</string>
     <string name="route_what_if_row">%1$d km/h em %2$s km · +%3$d min · poupa entre %4$s e %5$s %% de carga estimados</string>
     <string name="route_what_if_unavailable_model">Abrandar: ainda sem comparação. As suas viagens gravadas ainda não dão um modelo de consumo; a exportação de diagnóstico diz porquê.</string>
     <string name="route_what_if_unavailable_temperature">Abrandar: sem comparação. Sem leitura útil da temperatura exterior.</string>
@@ -670,6 +671,9 @@
     <string name="nav_split_no_guidance">Nenhuma orientação em curso</string>
     <string name="nav_split_margin">≈ %1$s km · %2$s %% à chegada</string>
     <string name="nav_split_margin_short">Autonomia inferior à distância restante</string>
+    <string name="nav_split_margin_known">≈ %1$s %% à chegada · percurso conhecido</string>
+    <string name="nav_split_margin_phone">≈ %1$s %% à chegada · MG4Link</string>
+    <string name="nav_split_trip">Viagem %1$s</string>
     <string name="nav_split_battery">Bateria %1$s</string>
     <string name="nav_split_consumption_span">kWh/100 km · %1$.0f km</string>
     <string name="nav_split_consumption_value">%1$.1f kWh/100 km</string>

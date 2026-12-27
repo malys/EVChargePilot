@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 
 /**
@@ -31,9 +32,13 @@ import androidx.core.content.ContextCompat
  *   held group without a dialog. Unconfirmed on the vehicle, and the reason the screen has to
  *   tell the driver what it is about to use rather than trusting the platform to ask.
  *
- * Read on demand, never subscribed: this app must not be why the head unit's GPS stays hot. The
- * last known fix is what a route origin needs, and a fix older than [MAX_AGE_MS] is refused
- * rather than used, because a stale origin routes from where the car was.
+ * Read on demand for a route: the last known fix is what an origin needs, and a fix older than
+ * [MAX_AGE_MS] is refused rather than used, because a stale origin routes from where the car was.
+ *
+ * Subscribed only while a drive is recorded ([track]). The vehicle publishes neither its height
+ * nor its place, and without them a climb reads as heavy driving and a road driven ten times is
+ * unknown the eleventh. What is kept of a fix is its height and its place to about a kilometre;
+ * neither is exported.
  *
  * **A cache nobody fills is empty.** The 2026-09-07 session recorded the consequence fifteen
  * times over: the driver granted fine location, and every route then refused with "no fix within
@@ -42,7 +47,7 @@ import androidx.core.content.ContextCompat
  * client is nothing at all"*. So [requestCurrent] asks the GPS itself, once, for as long as
  * [FIX_TIMEOUT_MS] and no longer, and only when a driver has asked for a route. That is still
  * "on demand": the subscription is removed on the first fix or on the timeout, whichever comes
- * first, and nothing here holds the receiver on between routes.
+ * first.
  */
 object LocationSource {
 
@@ -57,6 +62,12 @@ object LocationSource {
      * screen that looks broken, so the refusal is said out loud instead.
      */
     const val FIX_TIMEOUT_MS = 20 * 1000L
+
+    private const val TRACK_INTERVAL_MS = 2_000L
+    private const val TRACK_MAX_AGE_MS = 10_000L
+
+    /** Wider than this, the height is a guess (CP-031's gate). */
+    private const val TRACK_MAX_ERROR_METRES = 50f
 
     data class Fix(
         val longitude: Double,
@@ -146,6 +157,49 @@ object LocationSource {
         }.onFailure { return finish(null) }
         main.postDelayed({ finish(null) }, timeoutMs)
     }
+
+    @Volatile private var tracked: Location? = null
+
+    private val tracker = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (location.accuracy <= TRACK_MAX_ERROR_METRES) tracked = location
+        }
+
+        // Deprecated on new platforms, abstract on API 28: omitting them does not compile.
+        @Deprecated("Required by the API 28 interface")
+        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+        override fun onProviderEnabled(provider: String) = Unit
+
+        override fun onProviderDisabled(provider: String) = Unit
+    }
+
+    /** Keeps the receiver on until [untrack]. Without the grant or the receiver, no fix ever comes. */
+    @SuppressLint("MissingPermission")
+    fun track(context: Context) {
+        if (!hasPrecise(context)) return
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        runCatching {
+            // Asking again with the same listener replaces the request.
+            manager.requestLocationUpdates(
+                LocationManager.GPS_PROVIDER, TRACK_INTERVAL_MS, 0f, tracker, Looper.getMainLooper(),
+            )
+        }
+    }
+
+    fun untrack(context: Context) {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        runCatching { manager?.removeUpdates(tracker) }
+        tracked = null
+    }
+
+    /**
+     * The tracked fix, or null once it is where the car no longer is. Aged on the clock since boot:
+     * a head unit with no network can be minutes off the satellites' time.
+     */
+    fun tracked(): Fix? = tracked
+        ?.takeIf { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos <= TRACK_MAX_AGE_MS * 1_000_000L }
+        ?.let { fix(it, System.currentTimeMillis()) }
 
     private fun fix(location: Location, nowMs: Long): Fix = Fix(
         longitude = location.longitude,

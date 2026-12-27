@@ -90,8 +90,11 @@
          same group is already held. A driver who granted speed may therefore never see a
          location dialog. Confirm on the vehicle before treating the prompt as the consent.
 
-         FOREGROUND_SERVICE_LOCATION is deliberately absent: no service reads a position, and
-         the foreground type mask stays derived from permissions held at runtime. -->
+         TripRecordingService reads the GPS while it records (CP-101): height, and place to
+         about a kilometre, both kept on the device. FOREGROUND_SERVICE_LOCATION stays absent:
+         the head unit is API 28, where a foreground service gets fixes without a type. On a
+         newer platform no fix arrives in the background and both stay null. The foreground
+         type mask stays derived from permissions held at runtime. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

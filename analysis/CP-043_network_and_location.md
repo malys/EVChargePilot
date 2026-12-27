@@ -66,7 +66,8 @@ only check that answers correctly.
 
 Buys nothing yet, and may never be needed. It is required only if a *service* reads position
 while the app is not in the foreground — a live-coaching recompute during a drive would.
-`TripRecordingService` currently claims `specialUse` and reads no position.
+`TripRecordingService` currently claims `specialUse` and reads no position. *(2026-12-27, CP-101: it
+now reads the GPS while recording. Still undeclared: the head unit is API 28, which needs no type.)*
 
 If it is ever declared, the foreground type mask must keep being derived from permissions held
 at runtime rather than from the manifest, as CP-091 item 6 requires and as
@@ -82,7 +83,7 @@ otherwise for the two that have a named consumer.
 | Permission | Allowlisted | Declared in manifest | Consumer |
 | --- | --- | --- | --- |
 | `INTERNET` | yes, 2026-09-04 | yes, 2026-09-04 | CP-042 routing client |
-| `ACCESS_FINE_LOCATION` | yes, 2026-09-04 | yes, 2026-09-04 | CP-042 route origin, altitude |
+| `ACCESS_FINE_LOCATION` | yes, 2026-09-04 | yes, 2026-09-04 | CP-042 route origin, altitude; CP-101 height and 1 km place while recording, kept on the device |
 | `ACCESS_COARSE_LOCATION` | yes, 2026-09-04 | yes, 2026-09-04 | none; Android 12+ requires it beside fine |
 | `FOREGROUND_SERVICE_LOCATION` | yes, 2026-09-04 | no | none; only if a service reads position |
 

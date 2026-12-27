@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.evsuite.chargepilot.route.LocationSource
 import com.evsuite.hardware.AppLogger
 import com.evsuite.hardware.EVHardware
 import com.evsuite.hardware.telemetry.BatteryLedgerRecorder
@@ -28,6 +29,8 @@ import com.evsuite.hardware.telemetry.EnergySnapshot
 import com.evsuite.hardware.telemetry.EnergyTelemetryReader
 import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
 import com.evsuite.hardware.telemetry.EnergyTripSession
+import com.evsuite.hardware.telemetry.KnownRouteStore
+import com.evsuite.hardware.telemetry.StoredTrip
 import com.evsuite.hardware.telemetry.TripDetector
 import java.io.File
 import java.util.Locale
@@ -120,8 +123,11 @@ class TripRecordingService : Service() {
         automaticDetectionEnabled = isAutomaticDetectionEnabled(this)
         eco = EcoCoach(this)
         sampler.execute {
-            runCatching { eco.load(tripStore.read()) }
-                .onFailure { AppLogger.w(TAG, "eco model load failed: ${it.message}") }
+            runCatching {
+                val trips = tripStore.read()
+                eco.load(trips)
+                rememberRoads(trips)
+            }.onFailure { AppLogger.w(TAG, "eco model load failed: ${it.message}") }
         }
         createNotificationChannel()
         AppLogger.i(TAG, "service created; automatic=$automaticDetectionEnabled")
@@ -165,6 +171,7 @@ class TripRecordingService : Service() {
         samplingTask?.cancel(false)
         samplingTask = null
         sampler.shutdownNow()
+        LocationSource.untrack(this)
         AppLogger.i(TAG, "service destroyed")
         ValidationProbe.monitor(latestSnapshot) { "service destroyed" }
         super.onDestroy()
@@ -236,6 +243,7 @@ class TripRecordingService : Service() {
 
     private fun beginTrip(sample: EnergySnapshot) {
         if (!EnergyTripSession.isRecording) EnergyTripSession.start(sample)
+        LocationSource.track(this)
         detector.markRecording()
         samplesSinceNotification = 0
         AppLogger.i(TAG, "trip recording started; sample_epoch_ms=${sample.timestampMs}")
@@ -254,6 +262,7 @@ class TripRecordingService : Service() {
     private fun finishTrip(automaticallyDetected: Boolean, onSaved: (() -> Unit)?) {
         val endedAt = latestSnapshot?.timestampMs ?: System.currentTimeMillis()
         val recorded = EnergyTripSession.stop(endedAt)
+        LocationSource.untrack(this)
         detector.reset()
         // The next drive is judged on its own window, not on the one that just ended.
         eco.reset()
@@ -327,6 +336,7 @@ class TripRecordingService : Service() {
                         }
                         LocalEnergyModel.loadOrTrain(filesDir, trips, evidence)
                         eco.load(trips)
+                        rememberRoads(trips)
                     }.onFailure {
                         AppLogger.w(TAG, "local energy model refresh failed: ${it.message}")
                     }
@@ -427,11 +437,27 @@ class TripRecordingService : Service() {
         AppLogger.i(TAG, "telemetry sampler started; period_ms=1000")
     }
 
+    /** Before the history drops their tracks: that file keeps them a few weeks. A count is logged, never a place. */
+    private fun rememberRoads(trips: List<StoredTrip>) {
+        val store = KnownRouteStore(File(filesDir, KnownRouteStore.FILE_NAME))
+        if (store.remember(trips)) AppLogger.i(TAG, "known roads: ${store.read().size}")
+    }
+
+    /** The reading with the height and the coarse place the vehicle does not publish. */
+    private fun located(value: EnergySnapshot): EnergySnapshot {
+        val fix = LocationSource.tracked() ?: return value
+        return value.copy(
+            altitudeMetres = fix.altitudeMetres?.toFloat(),
+            latE2 = RoadPricing.e2(fix.latitude),
+            lonE2 = RoadPricing.e2(fix.longitude),
+        )
+    }
+
     private fun sample() {
-        val value = runCatching { reader.read() }
+        val read = runCatching { reader.read() }
             .onFailure { AppLogger.w(TAG, "telemetry sample failed: ${it.message}") }
             .getOrNull()
-        if (value == null) {
+        if (read == null) {
             if (automaticDetectionEnabled) updateAutomaticMonitorAvailability(null)
             return
         }
@@ -439,6 +465,7 @@ class TripRecordingService : Service() {
         // stops a model from training on it is the evidence stamped on the trip summary,
         // which stays null until CP-003 says otherwise; stripping the number here only
         // blanked the screen, and left the driver with three empty energy tiles instead.
+        val value = located(read)
         latestSnapshot = value
         EnergyTripSession.add(value)
         // Every sample, whoever is on screen: the verdict is recomputed on the coach's own

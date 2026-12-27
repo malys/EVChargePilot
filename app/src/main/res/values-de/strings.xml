@@ -292,6 +292,7 @@
     <string name="charge_stop_chain_searches">%1$d Ladesäulen-Suche(n), eine pro Stopp.</string>
     <string name="charge_stop_detail">%1$s\n%2$s km · %3$d min · Anstieg %4$s m · Gefälle %5$s m\nVerbrauch %6$s %% pro km</string>
     <string name="charge_stop_grade">Anstieg und Gefälle: geschätzt %1$s %% Ladung, ± %2$s. Aus dem Höhenprofil der Route modelliert, nie gemessen.</string>
+    <string name="charge_stop_known">Berechnet aus %1$d früheren Fahrt(en) auf dieser Strecke</string>
     <string name="route_what_if_row">%1$d km/h auf %2$s km · +%3$d min · spart geschätzt %4$s bis %5$s %% Ladung</string>
     <string name="route_what_if_unavailable_model">Langsamer fahren: noch kein Vergleich. Deine aufgezeichneten Fahrten ergeben noch kein Verbrauchsmodell; der Diagnose-Export sagt, warum.</string>
     <string name="route_what_if_unavailable_temperature">Langsamer fahren: kein Vergleich. Kein brauchbarer Wert der Außentemperatur.</string>
@@ -667,6 +668,9 @@
     <string name="nav_split_no_guidance">Keine Zielführung aktiv</string>
     <string name="nav_split_margin">≈ %1$s km · %2$s %% bei Ankunft</string>
     <string name="nav_split_margin_short">Reichweite kürzer als die verbleibende Strecke</string>
+    <string name="nav_split_margin_known">≈ %1$s %% bei Ankunft · bekannte Strecke</string>
+    <string name="nav_split_margin_phone">≈ %1$s %% bei Ankunft · MG4Link</string>
+    <string name="nav_split_trip">Fahrt %1$s</string>
     <string name="nav_split_battery">Batterie %1$s</string>
     <string name="nav_split_consumption_span">kWh/100 km · %1$.0f km</string>
     <string name="nav_split_consumption_value">%1$.1f kWh/100 km</string>

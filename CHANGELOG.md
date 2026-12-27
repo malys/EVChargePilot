@@ -4,6 +4,41 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+### Added
+
+- **Arrival charge from roads already driven (CP-101).** A road driven before is recognised while
+  driving and when planned, and its charge on arrival comes from what it cost, where it cost it,
+  moved to today's temperature and to how this drive compares so far. The split screen says
+  *known road*. Past drives within 10 °C of today speak first, so a winter trip is not priced on a
+  summer one when both are known. Roads of 30 km or more are kept in `known-routes.txt`, on the
+  head unit only.
+- **Google Maps' own arrival charge, through MG4Link.** On a road never driven, the split screen
+  and the arrival forecast use the battery the phone expects on arrival, and the split screen says
+  *MG4Link*. Ignored when MG4Link counts in True SOC, or says 0 %.
+- **Google Maps guidance through MG4Link.** With no route in the car's own map, the distance, the
+  time and the road left come from the phone's guidance as MG4Link relays it. The split screen, the
+  arrival forecast and the plan's drift line work with no network on the car and no destination
+  typed here.
+- **Split screen: whole-trip consumption and eco score** under each gauge, short stops included.
+
+### Changed
+
+- **Trip history kept for more than a year**: 1,000 trips and 3 MiB instead of 200 and 2 MiB. The
+  sample tracks still go first, oldest first; an export may reach 6 MiB. A dropped track leaves what
+  the charge model learned from it (speed, temperature, charge), so the forecast keeps its winter in
+  summer and its motorway after weeks of town.
+- **Split screen: the gauges give way** when the other roads show, instead of pushing them off the
+  bottom.
+- **The rest of the road is priced as itself, not like the part behind.** The split screen's
+  arrival charge used the car's range spread evenly and stayed optimistic until the hard part began.
+  It now takes the known road, then the followed plan's profile (speeds and climbs in place), then
+  the driver's fit at the pace the guidance expects; the car's range is the last resort.
+- **The eco ring covers the same last 15 km as the consumption beside it**, and climbs no longer
+  lower it.
+- **GPS stays on while a trip is recorded.** Height and a place rounded to about 1 km are read for
+  the two changes above. Places stay on the head unit: no export, bundle or log carries one.
+  Deleting a trip forgets its road.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

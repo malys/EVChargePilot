@@ -25,9 +25,9 @@
     <!-- The consumption arc and the eco ring share a row that takes the column's spare height
          (444x640 on the car, bundle of 2026-11-02); the floor is what they keep when the
          roads fill the column. -->
-    <dimen name="chargepilot_split_gauge_floor">144dp</dimen>
+    <dimen name="chargepilot_split_gauge_floor">190dp</dimen>
     <!-- Keeps the consumption figure inside the arc's stroke. -->
-    <dimen name="chargepilot_split_arc_inset">28dp</dimen>
+    <dimen name="chargepilot_split_arc_inset">34dp</dimen>
     <!-- Deliberate enough to avoid accidental page changes while tapping or scrolling. -->
     <dimen name="chargepilot_swipe_threshold">96dp</dimen>
     <!-- Fixed across primary screens so destination tabs never shift under the driver's hand. -->

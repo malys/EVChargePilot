@@ -11,11 +11,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.ColorRes
 import com.evsuite.chargepilot.databinding.ActivityNavSplitBinding
-import com.evsuite.hardware.FirmwareInfo
-import com.evsuite.hardware.saic.SaicNavGuidance
-import com.evsuite.hardware.telemetry.EcoScore
+import com.evsuite.hardware.telemetry.EcoBand
 import com.evsuite.hardware.telemetry.EnergySnapshot
 import com.evsuite.hardware.telemetry.EnergyTripSession
+import com.evsuite.hardware.telemetry.SocRate
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -28,8 +27,8 @@ import java.util.concurrent.Executors
  * Drawn by [MapCompanionOverlay] over MG4 Navigator on the car, and by [NavSplitActivity] in the
  * emulator preview, from the extras [intent] builds.
  *
- * The guidance is read through the synchronous getters, like the arrival screen reads it. This
- * never registers with the adapter's listener.
+ * The guidance is [RoadLeft]: the car's through the synchronous getters, like the arrival screen
+ * reads it, else the phone's. This never registers with the adapter's listener.
  */
 internal class SplitCompanion(
     private val context: Context,
@@ -60,6 +59,9 @@ internal class SplitCompanion(
     private var drivenBaselineKm: Double? = null
     private var traceReadAtMs = 0L
     private val consumption by lazy { RecentConsumption(context) }
+    private val roadAhead by lazy { RoadAhead(context) }
+    private var estimate: RoadAhead.Estimate? = null
+    private var historyRevision: Int? = null
     private val harsh = HarshPulse()
 
     init {
@@ -79,7 +81,12 @@ internal class SplitCompanion(
         main.post { if (!closed) block() }
     }
 
-    fun render(value: EnergySnapshot) {
+    /** The preview has no car behind it: a charge and a range, for the reach and its line to draw. */
+    private fun seen(value: EnergySnapshot): EnergySnapshot =
+        if (preview) value.copy(socPercent = PREVIEW_SOC, rangeKm = PREVIEW_RANGE_KM) else value
+
+    fun render(live: EnergySnapshot) {
+        val value = seen(live)
         val unavailable = context.getString(R.string.value_unavailable)
         val soc = value.socPercent?.let { String.format(Locale.getDefault(), "%.0f %%", it) } ?: unavailable
         binding.splitSocRing.show(value.socPercent?.div(PERCENT), soc)
@@ -95,19 +102,25 @@ internal class SplitCompanion(
         if (value.timestampMs - guidanceReadAtMs < GUIDANCE_REFRESH_MS) return
         guidanceReadAtMs = value.timestampMs
         worker.execute {
-            val guidance = if (preview) null else runCatching { SaicNavGuidance.readNow() }.getOrNull()
-            val km = if (preview) PREVIEW_KM else guidance?.remainingDistanceKm(FirmwareInfo.getGeneration())
-            val minutes = if (preview) PREVIEW_MINUTES else guidance?.remainingMinutes
-            val road = if (preview) PREVIEW_ROAD else guidance?.road
+            val guidance = if (preview) PREVIEW_LEFT else RoadLeft.readNow()
+            val km = guidance?.km
+            val minutes = guidance?.minutes
+            val road = guidance?.road
+            val toStop = extras.getBooleanExtra(EXTRA_TO_STOP, false)
+            val routeKm = extras.getDoubleExtra(EXTRA_ROUTE_KM, Double.NaN).takeUnless(Double::isNaN)
+            val shaped = extras.getBooleanExtra(EXTRA_SHAPED, false)
+            val stopKm = extras.getDoubleExtra(EXTRA_STOP_KM, Double.NaN).takeUnless(Double::isNaN)
+            val driven = drivenKm(value)
+            val left = destinationKm(toStop || shaped, km, routeKm, driven)
+            refreshHistory()
+            val ahead = if (preview) PREVIEW_ESTIMATE else left?.let {
+                // To a waypoint, the minutes and the charge are not the destination's.
+                runCatching { roadAhead.estimate(value, it, guidance.takeUnless { toStop || shaped }) }.getOrNull()
+            }
             onUi {
-                val toStop = extras.getBooleanExtra(EXTRA_TO_STOP, false)
-                val routeKm = extras.getDoubleExtra(EXTRA_ROUTE_KM, Double.NaN).takeUnless(Double::isNaN)
-                val shaped = extras.getBooleanExtra(EXTRA_SHAPED, false)
-                val stopKm = extras.getDoubleExtra(EXTRA_STOP_KM, Double.NaN).takeUnless(Double::isNaN)
-                val driven = drivenKm(value)
-                remainingKm = destinationKm(toStop || shaped, km, routeKm, driven)
+                remainingKm = left
+                estimate = ahead
                 toStopKm = if (toStop) stopKmLeft(shaped, km, stopKm, driven) else null
-                val left = remainingKm
                 binding.splitDestination.visibility = if (left == null) View.VISIBLE else View.GONE
                 binding.splitRoute.visibility = if (left == null) View.GONE else View.VISIBLE
                 binding.splitRoute.text = smallUnits(when {
@@ -131,7 +144,7 @@ internal class SplitCompanion(
                     )
                 })
                 binding.splitRoad.text = road.orEmpty()
-                renderReach(recorder()?.latest)
+                renderReach(recorder()?.latest?.let(::seen))
             }
         }
     }
@@ -152,30 +165,50 @@ internal class SplitCompanion(
         return (trip - baseline).coerceAtLeast(0.0)
     }
 
-    /** The trip's share of the range on the bar, and what is left of the range and charge on arriving. */
+    /** A drive saved while the companion is up is part of the journey, and maybe of a known road. */
+    private fun refreshHistory() {
+        val revision = recorder()?.historyRevision ?: return
+        if (historyRevision != null && historyRevision != revision) {
+            consumption.invalidate()
+            roadAhead.invalidate()
+        }
+        historyRevision = revision
+    }
+
+    /** The trip's share of the charge on the bar, and what is left of the range and charge on arriving. */
     private fun renderReach(value: EnergySnapshot?) {
         val rangeKm = value?.rangeKm?.toDouble()
+        val soc = value?.socPercent?.toDouble()
         val km = remainingKm
-        if (km == null || rangeKm == null || rangeKm <= 0.0) {
+        val road = estimate
+        // The road's own cost where something knows it, else the car's range, spread evenly.
+        val arrival = if (km == null || soc == null) null
+        else road?.let { soc - it.rate.percentPerKm * km } ?: rangeKm?.takeIf { it > 0.0 }?.let { arrivalSoc(soc, it, km) }
+        if (km == null || soc == null || soc <= 0.0 || arrival == null) {
             binding.splitReach.show(emptyList())
             binding.splitMargin.text = ""
             binding.splitMargin.visibility = View.GONE
             return
         }
-        val short = km > rangeKm
+        val short = arrival < 0.0
         binding.splitReach.show(
             listOf(
-                BarGaugeView.Span(0f, (km / rangeKm).toFloat(), if (short) R.color.ev_error else R.color.ev_accent),
+                BarGaugeView.Span(0f, (1.0 - arrival / soc).toFloat(), if (short) R.color.ev_error else R.color.ev_accent),
             ),
         )
         binding.splitMargin.visibility = View.VISIBLE
-        binding.splitMargin.text = smallUnits(if (short) context.getString(R.string.nav_split_margin_short) else context.getString(
-            R.string.nav_split_margin,
-            String.format(Locale.getDefault(), "%.0f", rangeKm - km),
-            value.socPercent
-                ?.let { String.format(Locale.getDefault(), "%.0f", arrivalSoc(it.toDouble(), rangeKm, km)) }
-                ?: context.getString(R.string.value_unavailable),
-        ))
+        val percent = String.format(Locale.getDefault(), "%.0f", arrival)
+        binding.splitMargin.text = when {
+            short -> context.getString(R.string.nav_split_margin_short)
+            road?.source == RoadAhead.Source.KNOWN_ROAD -> context.getString(R.string.nav_split_margin_known, percent)
+            road?.source == RoadAhead.Source.PHONE -> context.getString(R.string.nav_split_margin_phone, percent)
+            else -> context.getString(
+                R.string.nav_split_margin,
+                rangeKm?.let { String.format(Locale.getDefault(), "%.0f", it * arrival / soc) }
+                    ?: context.getString(R.string.value_unavailable),
+                percent,
+            )
+        }
     }
 
     /**
@@ -186,8 +219,21 @@ internal class SplitCompanion(
         if (value.timestampMs - traceReadAtMs < TRACE_REFRESH_MS) return
         traceReadAtMs = value.timestampMs
         worker.execute {
+            refreshHistory()
             val recent = consumption.read(value.timestampMs)
+            val journey = if (preview) emptyList()
+            else runCatching { roadAhead.journey(value.timestampMs) }.getOrDefault(emptyList())
+            val wholeKwh = if (preview) PREVIEW_TRIP_KWH
+            else TripOverview.totals(journey.map { it.summary }).consumptionKwhPer100Km
+            val wholeEco = if (preview) PREVIEW_TRIP_ECO
+            else recorder()?.eco?.whole(journey, value.outsideTempCelsius)?.total
             onUi {
+                val none = context.getString(R.string.value_unavailable)
+                binding.splitConsumptionTrip.text = context.getString(
+                    R.string.nav_split_trip,
+                    wholeKwh?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: none,
+                )
+                binding.splitEcoTrip.text = context.getString(R.string.nav_split_trip, wholeEco?.toString() ?: none)
                 val average = recent.consumptionKwhPer100Km
                 val reference = recent.referenceKwhPer100Km
                 binding.splitArc.show(
@@ -216,18 +262,25 @@ internal class SplitCompanion(
         return kotlin.math.ceil(top / ARC_STEP) * ARC_STEP
     }
 
-    /** CP-093's score, live: the drive so far against the verdict the recorder last published. */
+    /** CP-093's score, live, over the same last kilometres as the consumption beside it. */
     private fun renderEco(value: EnergySnapshot) {
-        val verdict = DashboardFrame.eco
         // CP-097: fed on every frame, so a hard second is caught even before the score exists.
         val pulse = harsh.add(value.timestampMs, value.speedKmh)
-        val score = EnergyTripSession.current(value.timestampMs)?.let { EcoScore.of(it, verdict) }
-        if (score == null) {
+        val eco = recorder()?.eco
+        val recent = EnergyTripSession.current(value.timestampMs)?.let { eco?.recent(it) }
+        if (preview) {
+            val color = ecoColor(PREVIEW_ECO, false)
+            binding.splitEcoRing.show(PREVIEW_ECO / PERCENT, PREVIEW_ECO.toString(), color, color)
+            binding.splitEcoBand.setText(ecoBandRes(EcoBand.TYPICAL))
+            return
+        }
+        if (eco == null || recent == null) {
             binding.splitEcoRing.show(null, context.getString(R.string.value_unavailable))
             binding.splitEcoBand.text = context.getString(R.string.nav_split_eco_waiting)
             return
         }
-        binding.splitEcoBand.text = recorder()?.eco?.band(verdict) ?: context.getString(R.string.value_unavailable)
+        val (score, verdict) = recent
+        binding.splitEcoBand.text = eco.band(verdict)
         // The figure takes the arc's colour: the glance reads the score's level without the arc.
         val color = ecoColor(score.total, pulse != null)
         binding.splitEcoRing.show(score.total / PERCENT, score.total.toString(), color, color)
@@ -303,9 +356,15 @@ internal class SplitCompanion(
         private const val ROAD_BAR_DP = 8f
         private const val TRACE_REFRESH_MS = 10_000L
 
-        private const val PREVIEW_KM = 42.3
-        private const val PREVIEW_MINUTES = 37
-        private const val PREVIEW_ROAD = "A64"
+        private val PREVIEW_LEFT = RoadLeft(42.3, 37, "A64")
+        private const val PREVIEW_SOC = 62f
+        private const val PREVIEW_RANGE_KM = 190f
+        private const val PREVIEW_ECO = 82
+        private val PREVIEW_ESTIMATE = RoadAhead.Estimate(
+            SocRate(0.31, 0.03, SocRate.Source.TRIP_HISTORY, 3), RoadAhead.Source.KNOWN_ROAD,
+        )
+        private const val PREVIEW_TRIP_KWH = 17.4
+        private const val PREVIEW_TRIP_ECO = 78
         private val PREVIEW_ROADS = listOf(
             SplitRoad("A64", 42.3, 37.0, null, null),
             SplitRoad("D817", 39.8, 52.0, -2.0, -0.5),

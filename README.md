@@ -98,8 +98,9 @@ Automatic detection is enabled by default. A foreground service owns the sampler
 and recording continue when the driver opens another app. On firmware where speed stays
 unavailable, ten consecutive misses suspend idle background polling; opening the dashboard
 performs a bounded retry. Active trips remain fail-closed and under manual control. The unstable build keeps every automatically detected trip with a positive trustworthy
-distance. The shared store still caps history at 200 trips and 2 MiB, discarding oldest
-sample tracks before oldest summaries. Each successful save refreshes the local model.
+distance. The shared store still caps history at 1,000 trips and 3 MiB, discarding oldest
+sample tracks before oldest summaries; a dropped track leaves the segments the charge model learns
+from. Each successful save refreshes the local model.
 Manual recordings are always kept. A trip's reported duration is the time actually covered by usable samples, not wall clock: a suspended
 sampler adds nothing to duration, distance or energy, so consumption averages compare values
 measured over the same interval.
@@ -177,7 +178,7 @@ and the tickets named.
 | Pack energy and capacity from the car | never published (CP-003) | the pack size declared in Settings |
 | Charge cable plugged in | never published (CP-003) | a rise in state of charge |
 | `PERF_ODOMETER` | no value on any read (CP-003) | the navigation adapter's odometer |
-| Grade from the car | no source (CP-031) | the routing service's elevation profile |
+| Grade from the car | no source (CP-031) | the routing service's elevation profile ahead, the GPS height behind (CP-101) |
 | Climate power in kW | not measured anywhere | climate on/off and fan state, as context only |
 | The destination set in the car's own navigation | `IMapService` 38 and 39 answer an empty parcel (CP-051) | a destination typed in the app |
 | `geo:` and `google.navigation:` handoff | nothing on the head unit answers them (CP-055 Q9) | the adapter's route channel (CP-056, CP-060) |
@@ -205,7 +206,7 @@ JSON export schema version 2 contains `exportedAtUtc` and the complete stored tr
 each summary plus its retained sample track. `batteryPowerEvidence` carries `firmware` and
 `conversionVersion`, or is `null` for legacy/unvalidated totals. Other unavailable nullable
 readings are likewise explicit `null`.
-Both formats are limited to the history ceiling of 200 trips and 2 MiB per export. The export
+Both formats are limited to the history ceiling of 1,000 trips, and to 6 MiB per export. The export
 directory retains the eight newest generated files so repeated exports cannot grow without bound.
 
 ## Configuration
@@ -363,7 +364,8 @@ Release signing reads `EV_KEYSTORE`, `EV_KEYSTORE_PASSWORD`, `EV_KEY_ALIAS` and
 ## Security
 
 The application has no overlay, installer, boot or vehicle-write capability. Network and
-location are declared for route planning alone (CP-043): what leaves the car is an origin, a
+location are declared for route planning (CP-043); the GPS is also read while a trip is recorded,
+for climbs and known roads, and stays on the device (CP-101). What leaves the car is an origin, a
 destination and a window of road, never telemetry, a trip or an identifier, over `https` to the
 single host the driver configured. USB diagnostic export adds no broad storage permission and
 writes only after an explicit parked user selects a volume, which is never primary emulated

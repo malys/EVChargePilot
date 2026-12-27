@@ -1,5 +1,6 @@
 package com.evsuite.chargepilot
 
+import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
 import com.evsuite.hardware.telemetry.StoredTrip
 import com.evsuite.hardware.telemetry.TripSample
 import com.google.gson.JsonArray
@@ -218,8 +219,9 @@ class TripExporter(
                 "start_soc_percent,end_soc_percent,consumed_kwh,regenerated_kwh," +
                 "average_consumption_kwh_per_100km,battery_power_firmware," +
                 "battery_power_conversion_version"
-        const val MAX_EXPORT_BYTES = 2 * 1024 * 1024
-        const val MAX_TRIPS = 200
+        /** Twice the store: an export spells out the readings the store leaves out. */
+        const val MAX_EXPORT_BYTES = 2 * EnergyTripHistoryStore.MAX_BYTES
+        const val MAX_TRIPS = EnergyTripHistoryStore.MAX_TRIPS
         const val MAX_EXPORT_FILES = 8
         private const val JSON_SCHEMA_VERSION = 3
         private val exportLock = Any()

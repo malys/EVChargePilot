@@ -14,6 +14,12 @@ permission boundary. In particular, no location permission is added without the 
 separate explicit approval required by CP-031. Absence of grade is represented by absence;
 it is never replaced with zero.
 
+**Amended 2026-12-27 (CP-101).** The owner asked for climbs to stop lowering the eco score and for
+known roads to price the arrival. CP-043 had declared precise location since; the GPS height is now
+read while a trip is recorded, filtered as the revisit gate below requires (accuracy, 10 m steps,
+no step steeper than 15 %, absence stays null). It corrects the judgement of the road behind. The
+forecast ahead still never uses it: that comes from the router's profile or from past drives.
+
 ## Candidate assessment
 
 | Source | Availability | Permission/capability cost | Accuracy and noise | Decision |

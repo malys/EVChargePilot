@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.appcompat.app.AppCompatActivity
 import com.evsuite.chargepilot.databinding.ActivityTripDeleteConfirmationBinding
 import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
+import com.evsuite.hardware.telemetry.KnownRouteStore
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -131,7 +132,10 @@ class TripDeleteConfirmationActivity : AppCompatActivity() {
         binding.confirmAction.isEnabled = false
         binding.cancelAction.isEnabled = false
         disk.execute {
-            val success = if (deleteAll) store.clear() else store.deleteTrip(startedAtMs)
+            // The road first: a trip gone from the list must not live on in a forecast.
+            val roads = KnownRouteStore(File(filesDir, KnownRouteStore.FILE_NAME))
+            val success = if (deleteAll) roads.clear() && store.clear()
+            else roads.forget(startedAtMs) && store.deleteTrip(startedAtMs)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (success) {

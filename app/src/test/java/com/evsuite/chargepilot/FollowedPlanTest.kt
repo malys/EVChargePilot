@@ -3,6 +3,7 @@ package com.evsuite.chargepilot
 import com.evsuite.chargepilot.route.OrsDirections
 import com.evsuite.chargepilot.route.RouteWhatIf
 import com.evsuite.hardware.telemetry.PlanDrift
+import com.evsuite.hardware.telemetry.SocCurve
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -123,5 +124,16 @@ class FollowedPlanTest {
         assertNull(FollowedPlan.legLeftKm(plan(true), null, 1050.0))
         assertNull(FollowedPlan.legLeftKm(plan(true), 30.0, null))
         assertNull(FollowedPlan.legLeftKm(null, 30.0, 1050.0))
+    }
+
+    @Test
+    fun `the curve survives the file, and a broken one is none`() {
+        val curve = SocCurve(listOf(0.0, 52.0, 310.5), listOf(0.0, 9.78, 91.6))
+        assertEquals(curve, FollowedPlan.decodeCurve(FollowedPlan.encodeCurve(curve)))
+        assertEquals("", FollowedPlan.encodeCurve(null))
+        assertNull(FollowedPlan.decodeCurve(""))
+        assertNull(FollowedPlan.decodeCurve(null))
+        assertNull(FollowedPlan.decodeCurve("0.00:0.000;52.00"))
+        assertNull(FollowedPlan.decodeCurve("0.00:0.000;NaN:1.0"))
     }
 }

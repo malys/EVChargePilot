@@ -1,0 +1,69 @@
+package com.evsuite.chargepilot
+
+import com.evsuite.chargepilot.route.OrsDirections
+import com.evsuite.hardware.telemetry.BatteryCapacityConfig
+import com.evsuite.hardware.telemetry.ChargeStopPlan
+import com.evsuite.hardware.telemetry.KnownRoute
+import com.evsuite.hardware.telemetry.RoutePoint
+import com.evsuite.hardware.telemetry.SocRate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RoadPricingTest {
+
+    private val pack = BatteryCapacityConfig(60.0, 100.0)
+    private val rate = SocRate(0.25, 0.025, SocRate.Source.TRIP_HISTORY, 10)
+
+    /** Due north, a point a kilometre: 50 km at 60, then 150 at 110; the last 100 climb 600 m. */
+    private val route = OrsDirections.Route(
+        distanceKm = 200.0,
+        durationMinutes = 50.0 + 150.0 / 110.0 * 60.0,
+        points = (0..200).map {
+            OrsDirections.Point(3.0, 43.0 + it / 111.195, (it - 100).coerceAtLeast(0) * 6.0)
+        },
+        attribution = null,
+        sections = listOf(
+            OrsDirections.Section(50.0, 50.0, null),
+            OrsDirections.Section(150.0, 150.0 / 110.0 * 60.0, null),
+        ),
+    )
+
+    private fun price(known: List<KnownRoute> = emptyList(), rate: SocRate? = this.rate) =
+        RoadPricing.price(route, rate, 15.0, Mg4Variant.LONG_RANGE_64, pack, known, 0.0)
+
+    @Test
+    fun `the charge goes where the speed and the climb are, for the planner's own total`() {
+        val price = price()
+        val curve = checkNotNull(price.curve)
+        val total = ChargeStopPlan.effectiveRate(rate, 200.0, price.grade).percentPerKm * 200.0
+        assertEquals(total, curve.totalPercent, 1e-6)
+        assertEquals(200.0, curve.totalKm, 1e-6)
+        val slow = curve.at(50.0) / 50.0
+        val fast = (curve.at(100.0) - curve.at(50.0)) / 50.0
+        val climb = (curve.at(200.0) - curve.at(100.0)) / 100.0
+        assertTrue("$slow $fast $climb", slow < fast * 0.85 && fast < climb * 0.95)
+        assertEquals(0, price.drives)
+    }
+
+    @Test
+    fun `a road driven before is costed on what it cost, the climb already in it`() {
+        val driven = (0..100).map {
+            RoutePoint(it * 2.0, it * 0.7, 0.0.takeIf { _ -> it == 0 } ?: 90.0, 4300 + (it * 2 * 100 / 111.195).toInt(), 300)
+        }
+        val price = price(listOf(KnownRoute(1L, 2L, 15.0, driven)), rate = null)
+        assertEquals(1, price.drives)
+        assertNull(price.grade)
+        assertEquals(0.35, checkNotNull(price.rate).percentPerKm, 1e-3)
+        assertEquals(70.0, checkNotNull(price.curve).totalPercent, 0.2)
+        // Another road of the same length.
+        val elsewhere = driven.map { it.copy(lonE2 = 500) }
+        assertEquals(0, price(listOf(KnownRoute(1L, 2L, 15.0, elsewhere))).drives)
+    }
+
+    @Test
+    fun `no rate and no known road is no curve`() {
+        assertNull(price(rate = null).curve)
+    }
+}

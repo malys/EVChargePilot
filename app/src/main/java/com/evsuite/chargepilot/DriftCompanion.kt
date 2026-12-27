@@ -3,12 +3,12 @@ package com.evsuite.chargepilot
 import android.content.Context
 import com.evsuite.chargepilot.route.RouteWhatIf
 import com.evsuite.hardware.FirmwareInfo
-import com.evsuite.hardware.saic.NavGuidance
 import com.evsuite.hardware.saic.SaicNav
 import com.evsuite.hardware.saic.SaicNavGuidance
 import com.evsuite.hardware.telemetry.EnergySnapshot
 import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
 import com.evsuite.hardware.telemetry.PlanDrift
+import com.evsuite.hardware.telemetry.RouteForecast
 import com.evsuite.hardware.telemetry.model.SocConsumptionFitResult
 import com.evsuite.hardware.telemetry.model.SocConsumptionFitter
 import com.evsuite.hardware.telemetry.model.SocConsumptionModel
@@ -84,11 +84,13 @@ class DriftCompanion(context: Context) {
         val followed = FollowedPlan.read(app, nowMs) ?: return null
         val drivenKm = drivenKm(followed, snapshot)
         val remainingKm = remainingKm(followed, drivenKm)
+        val socPercent = snapshot?.socPercent?.toDouble()
         val verdict = PlanDrift.check(
             followed.drift,
             drivenKm,
-            snapshot?.socPercent?.toDouble(),
+            socPercent,
             remainingKm = remainingKm,
+            road = road(followed, drivenKm, socPercent, remainingKm),
         )
         // Distances and charges only. This file leaves the car on a USB stick, and where the
         // driver was going is not in the store this reads, let alone in this line.
@@ -129,6 +131,26 @@ class DriftCompanion(context: Context) {
 
             is PlanDrift.Verdict.Short -> shortLine(followed, verdict, snapshot, drivenKm)
         }
+    }
+
+    /** The leg as it was costed, stretch by stretch: a climb at its end is not drift, it is the plan. */
+    private fun road(
+        followed: FollowedPlan.Values,
+        drivenKm: Double?,
+        socPercent: Double?,
+        remainingKm: Double?,
+    ): PlanDrift.Road? {
+        val curve = followed.curve ?: return null
+        if (drivenKm == null || socPercent == null) return null
+        val arrival = RouteForecast.arrival(
+            socPercent,
+            remainingKm ?: (followed.drift.legKm - drivenKm).coerceAtLeast(0.0),
+            listOf(curve),
+            followed.curveMeasured,
+            drivenKm,
+            followed.drift.socAtDeparturePercent - socPercent,
+        ) ?: return null
+        return PlanDrift.Road(curve.at(drivenKm), arrival)
     }
 
     /**
@@ -223,20 +245,16 @@ class DriftCompanion(context: Context) {
     }
 
     /**
-     * What the head unit says is left, when it is guiding, and the leg's own arithmetic otherwise.
+     * What the car or the phone says is left, when one guides, and the leg's own arithmetic otherwise.
      *
-     * The car's number knows about the road actually taken and this app's does not, which matters
+     * The guidance's number knows about the road actually taken and this app's does not, which matters
      * exactly when it matters most — a driver who left the planned road. It is only trusted while
      * something is being guided to, and only while it is plausible for this leg: a guidance to
      * somewhere else entirely would otherwise silently replace the plan's own distance.
      */
     private fun remainingKm(followed: FollowedPlan.Values, drivenKm: Double?): Double? {
         SaicNavGuidance.connect(app)
-        val guidance: NavGuidance = runCatching { SaicNavGuidance.readNow() }.getOrNull()
-            ?: return null
-        val remaining = guidance.remainingDistanceKm(FirmwareInfo.getGeneration())
-            ?: return null
-        if (remaining <= 0.0) return null
+        val remaining = RoadLeft.readNow()?.km ?: return null
         // With shape points the car counts to the next one, not to the leg's end.
         if (FollowedPlan.legLeftKm(followed, remaining, drivenKm?.let { it + followed.odometerAtDepartureKm }) != null) {
             return null

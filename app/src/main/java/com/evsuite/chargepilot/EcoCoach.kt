@@ -5,11 +5,14 @@ import com.evsuite.hardware.FirmwareInfo
 import com.evsuite.hardware.telemetry.EcoAdvice
 import com.evsuite.hardware.telemetry.EcoDrivingMonitor
 import com.evsuite.hardware.telemetry.EcoLever
+import com.evsuite.hardware.telemetry.EcoScore
 import com.evsuite.hardware.telemetry.EcoVerdict
 import com.evsuite.hardware.telemetry.EnergySnapshot
 import com.evsuite.hardware.telemetry.EnergyTripSession
+import com.evsuite.hardware.telemetry.EnergyTripSummary
 import com.evsuite.hardware.telemetry.Provenanced
 import com.evsuite.hardware.telemetry.StoredTrip
+import com.evsuite.hardware.telemetry.TripJoin
 import com.evsuite.hardware.telemetry.UnavailableReason
 import com.evsuite.hardware.telemetry.model.SocConsumptionFitResult
 import com.evsuite.hardware.telemetry.model.SocConsumptionFitter
@@ -47,6 +50,10 @@ class EcoCoach(context: Context) {
     @Volatile
     private var kwhPerSocPercent: Double? = null
 
+    /** This drive as it stood every [RECOMPUTE_MS], the first one [RecentConsumption.WINDOW_KM] back. */
+    private val marks = ArrayDeque<EnergyTripSummary>()
+    private var recentVerdict = EcoVerdict(Provenanced.unavailable(UnavailableReason.MODEL_NOT_TRAINED))
+
     private var lastComputedAtMs = 0L
     private var verdict = EcoVerdict(Provenanced.unavailable(UnavailableReason.MODEL_NOT_TRAINED))
 
@@ -72,22 +79,53 @@ class EcoCoach(context: Context) {
         monitor.add(snapshot.timestampMs, snapshot.speedKmh)
         if (snapshot.timestampMs - lastComputedAtMs >= RECOMPUTE_MS) {
             lastComputedAtMs = snapshot.timestampMs
+            val trip = EnergyTripSession.current(snapshot.timestampMs)
             verdict = monitor.verdict(
                 model,
-                EnergyTripSession.current(snapshot.timestampMs),
+                trip,
                 snapshot.outsideTempCelsius,
                 kwhPerSocPercent = kwhPerSocPercent,
             )
+            if (trip != null) {
+                marks += trip
+                while (marks.size > 1 && trip.distanceKm - marks[1].distanceKm >= RecentConsumption.WINDOW_KM) {
+                    marks.removeFirst()
+                }
+                recentVerdict = monitor.verdict(
+                    model, lastKm(trip), snapshot.outsideTempCelsius, kwhPerSocPercent = kwhPerSocPercent,
+                )
+            }
         }
         return verdict
+    }
+
+    /** The end of [trip] the consumption gauge covers, or all of it while it is shorter. */
+    private fun lastKm(trip: EnergyTripSummary): EnergyTripSummary = marks.firstOrNull()
+        ?.takeIf { trip.distanceKm - it.distanceKm >= RecentConsumption.WINDOW_KM }
+        ?.let(trip::since) ?: trip
+
+    /** How the last kilometres of [trip] were driven: what the gauge shows while driving. */
+    @Synchronized
+    fun recent(trip: EnergyTripSummary): Pair<EcoScore, EcoVerdict>? =
+        EcoScore.of(lastKm(trip), recentVerdict)?.let { it to recentVerdict }
+
+    /** How a whole journey was driven, the drives a short stop paused taken as one. */
+    fun whole(journey: List<StoredTrip>, outsideTempCelsius: Float?): EcoScore? {
+        val trip = journey.map { it.copy(samples = null) }.reduceOrNull(TripJoin::join)?.summary ?: return null
+        return EcoScore.of(
+            trip,
+            EcoDrivingMonitor().verdict(model, trip, outsideTempCelsius, kwhPerSocPercent = kwhPerSocPercent),
+        )
     }
 
     /** The trip ended: the next drive is judged on its own, not on the last one's window. */
     @Synchronized
     fun reset() {
         monitor.reset()
+        marks.clear()
         lastComputedAtMs = 0L
         verdict = EcoVerdict(Provenanced.unavailable(UnavailableReason.MODEL_NOT_TRAINED))
+        recentVerdict = verdict
         spokenKey = null
     }
 

@@ -364,7 +364,9 @@ data class ReviewedHistory(
 )
 
 /**
- * Reviews a whole ledger against one pair of fits. Reads the model file: call off the main thread.
+ * Reviews a whole ledger against one pair of fits. Each trip's charge is judged against the
+ * fit on every trip but itself: a heavy drive raised the bar it was measured against and came out
+ * "typical". Reads the model file: call off the main thread.
  *
  * The screen, the export and the diagnostic bundle all answer from this, so the three cannot
  * disagree about a trip — a review that read differently in a shared file than on the screen that
@@ -375,13 +377,14 @@ fun reviewHistory(filesDir: File, trips: List<StoredTrip>): ReviewedHistory {
     val model = LocalEnergyModel.loadOrTrain(filesDir, trips, evidence)
     val socModel = (SocConsumptionFitter().fit(trips) as? SocConsumptionFitResult.Ready)?.model
     val scale = scaleOf(trips)
+    val without = SocConsumptionFitter().fitWithout(trips)
     val attributions = trips.associate { trip ->
         trip.summary.startedAtMs to EnergyAttributionCalculator.calculate(trip, model)
     }
     val reviews = trips.associate { trip ->
         trip.summary.startedAtMs to EcoTripReviewer.review(
             trip,
-            socModelWithout(trips, trip),
+            (without(trip) as? SocConsumptionFitResult.Ready)?.model,
             attributions[trip.summary.startedAtMs],
             SpeedWhatIfCalculator.calculate(trip, model, socModel),
             scale,
@@ -400,7 +403,7 @@ fun reviewTrip(filesDir: File, trips: List<StoredTrip>, trip: StoredTrip): EcoTr
     val socModel = (SocConsumptionFitter().fit(trips) as? SocConsumptionFitResult.Ready)?.model
     return EcoTripReviewer.review(
         trip,
-        socModelWithout(trips, trip),
+        (SocConsumptionFitter().fitWithout(trips)(trip) as? SocConsumptionFitResult.Ready)?.model,
         EnergyAttributionCalculator.calculate(trip, model),
         SpeedWhatIfCalculator.calculate(trip, model, socModel),
         scaleOf(trips),
@@ -410,17 +413,6 @@ fun reviewTrip(filesDir: File, trips: List<StoredTrip>, trip: StoredTrip): EcoTr
 /** CP-099: kWh per gauge percent on this car, from its own history rather than the spec sheet. */
 internal fun scaleOf(trips: List<StoredTrip>): Double? =
     EcoDrivingMonitor.kwhPerSocPercent(trips.map { it.summary })
-
-/**
- * The expectation a trip is judged against, fitted on every trip but that one.
- *
- * Fitted with it, the trip pulls its own expectation towards itself: a heavy drive raised the
- * bar it was measured against and came out "typical". One fit per trip reviewed, which on the
- * few dozen trips a head unit keeps is milliseconds.
- */
-private fun socModelWithout(trips: List<StoredTrip>, trip: StoredTrip): SocConsumptionModel? =
-    (SocConsumptionFitter().fit(trips.filter { it !== trip }) as? SocConsumptionFitResult.Ready)
-        ?.model
 
 /**
  * The score of the newest trip, with its record, run and weekly target, from the
@@ -434,9 +426,10 @@ fun ecoProgress(
 ): EcoProgress {
     val recent = tripsNewestFirst.filter(include).take(EcoTripAdvice.HISTORY_TRIPS)
     val scale = scaleOf(tripsNewestFirst)
+    val without = SocConsumptionFitter().fitWithout(tripsNewestFirst)
     val verdicts = recent.associate { trip ->
         trip.summary.startedAtMs to
-            EcoTripReviewer.verdict(trip, socModelWithout(tripsNewestFirst, trip), scale)
+            EcoTripReviewer.verdict(trip, (without(trip) as? SocConsumptionFitResult.Ready)?.model, scale)
     }
     return EcoProgress.of(recent, verdicts, nowMs)
 }

@@ -24,6 +24,20 @@ leaves the device. What leaves it for a route is origin, destination and road pr
 when a charging stop is needed — a window of road around that stop. Never a trip, a charge level,
 an odometer, a speed, a climate state or an identifier.
 
+### Places kept on the device (CP-101)
+
+While a trip is recorded, the app subscribes to the GPS and keeps two things from each fix: the
+height, summed into the energy the climbs cost, and the place rounded to a hundredth of a degree,
+about one kilometre. They are what tells a climb from heavy driving, and a road driven before from
+a new one. The places are in the trip tracks (`trips.json`) and in `known-routes.txt`, which keeps
+up to 120 roads of 30 km or more after the track is gone. Both are app-private, backup is off, and
+no export, diagnostic bundle or log line carries a place; the log carries a count. Deleting a trip
+deletes its road. Together these places do show where the car goes: anything that would read
+them out of the app is a security review.
+
+The phone's guidance comes in as MG4Link's `NAVIGATION_UPDATE` broadcast. Distance, time, road
+name and the battery expected on arrival are read; they are held in memory for 30 seconds and never written.
+
 ### The unstable channel's update check
 
 Unstable builds ask GitHub's rolling `unstable` pre-release at start whether a newer APK exists,
@@ -98,8 +112,8 @@ Its bounds, all of which are testable:
 
 CP-058 freezes the chosen plan on that same tap so the drive can be compared against it later. It
 is stored in app-private preferences and describes no particular journey: a leg distance, the
-charge and odometer at departure, two rates, a reserve, and the route's sections as
-distance-and-duration pairs. **No destination, no coordinate, no place name, no road name** — none
+charge and odometer at departure, two rates, a reserve, the route's sections as
+distance-and-duration pairs and its cost as distance-and-charge pairs. **No destination, no coordinate, no place name, no road name** — none
 of it is needed by the arithmetic, and all of it would be an itinerary sitting on disk. The file
 expires twelve hours after it is written, is cleared by the driver from the dashboard while
 parked, and is never exported: no diagnostic bundle, USB export or log line reads it.

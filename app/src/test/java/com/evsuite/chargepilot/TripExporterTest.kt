@@ -141,7 +141,7 @@ class TripExporterTest {
     }
 
     @Test
-    fun exportsTheFullTwoHundredTripLedgerWithinTheBound() {
+    fun exportsTheFullLedgerWithinTheBound() {
         val trips = (0 until TripExporter.MAX_TRIPS).map { index ->
             trip(
                 startedAtMs = 1_700_000_000_000L + index * 60_000L,
@@ -175,6 +175,16 @@ class TripExporterTest {
 
         assertEquals(TripExporter.MAX_EXPORT_FILES, root.listFiles().orEmpty().size)
         assertTrue(root.listFiles().orEmpty().all { it.extension == "csv" })
+    }
+
+    @Test
+    fun noExportCarriesAPlace() {
+        val placed = sample(atMs = 2L).copy(latE2 = 4377, lonE2 = 391)
+        val trip = trip(startedAtMs = 1L, samples = listOf(placed))
+        for (format in TripExporter.Format.entries) {
+            val text = exporter().export(listOf(trip), format, true).getOrThrow().file.readText()
+            assertFalse(text.contains("4377") || text.contains("latE2") || text.contains("lonE2"))
+        }
     }
 
     private fun exporter() = TripExporter(root, nowMs = { 1_700_000_000_000L })

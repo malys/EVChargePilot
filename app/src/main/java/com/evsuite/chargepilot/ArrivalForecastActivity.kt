@@ -68,6 +68,8 @@ class ArrivalForecastActivity : PrimaryNavigationActivity() {
     @Volatile
     private var ratePending = true
 
+    private val roadAhead by lazy { RoadAhead(this) }
+
     private var recorder: TripRecordingService? = null
     private var bound = false
     private var refresh: ScheduledFuture<*>? = null
@@ -169,19 +171,22 @@ class ArrivalForecastActivity : PrimaryNavigationActivity() {
             EnergyTripHistoryStore(File(filesDir, HISTORY_FILE)).readSummaries()
         }.getOrDefault(emptyList())
         rate = SocRateEstimator.fromTrips(trips, generation)
+        roadAhead.invalidate()
         ratePending = false
     }
 
     private fun recompute() {
         val latest = snapshot
-        val generation = FirmwareInfo.getGeneration()
-        val guidance = runCatching { SaicNavGuidance.readNow() }.getOrNull()
-        val carKm = guidance?.remainingDistanceKm(generation)
+        val guidance = RoadLeft.readNow()
+        val carKm = guidance?.km
         // A shaped handoff: the car's figures are to the next shape point, not the end.
         val legLeft = FollowedPlan.legLeftKm(this, carKm)
         val remainingKm = legLeft ?: carKm
         val socPercent = latest?.socPercent?.toDouble()
-        val effective = rate ?: SocRateEstimator.fromVehicleRange(
+        val minutes = guidance?.minutes?.takeIf { legLeft == null }
+        val ahead = if (latest == null || remainingKm == null) null
+        else runCatching { roadAhead.estimate(latest, remainingKm, guidance.takeIf { legLeft == null }) }.getOrNull()
+        val effective = ahead?.rate ?: rate ?: SocRateEstimator.fromVehicleRange(
             socPercent,
             latest?.rangeKm?.toDouble(),
         )
@@ -191,7 +196,7 @@ class ArrivalForecastActivity : PrimaryNavigationActivity() {
             arrival = arrival,
             reachKm = reach,
             remainingKm = remainingKm,
-            minutes = guidance?.remainingMinutes?.takeIf { legLeft == null },
+            minutes = minutes,
             road = guidance?.road,
             rate = effective,
             routeKnown = remainingKm != null,

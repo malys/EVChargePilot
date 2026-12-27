@@ -35,7 +35,8 @@ import com.evsuite.hardware.telemetry.ChargeStopPlan
 import com.evsuite.hardware.telemetry.EnergySnapshot
 import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
 import com.evsuite.hardware.telemetry.PlanDrift
-import com.evsuite.hardware.telemetry.RouteGrade
+import com.evsuite.hardware.telemetry.KnownRoute
+import com.evsuite.hardware.telemetry.KnownRouteStore
 import com.evsuite.hardware.telemetry.SocRate
 import com.evsuite.hardware.telemetry.SocRateEstimator
 import com.evsuite.hardware.telemetry.model.SocConsumptionFitResult
@@ -100,6 +101,10 @@ class ChargeStopActivity : AppCompatActivity() {
      */
     @Volatile
     private var model: SocConsumptionModel? = null
+
+    /** Roads this car drove before: one of them planned again is costed on what it cost. */
+    @Volatile
+    private var knownRoutes: List<KnownRoute> = emptyList()
 
     /** The place waiting for a location grant, so a granted prompt continues what was asked. */
     private var pending: OrsGeocode.Place? = null
@@ -326,6 +331,7 @@ class ChargeStopActivity : AppCompatActivity() {
             EnergyTripHistoryStore(File(filesDir, HISTORY_FILE)).read()
         }.getOrDefault(emptyList())
         rate = SocRateEstimator.fromTrips(trips.map { it.summary }, generation)
+        knownRoutes = KnownRouteStore(File(filesDir, KnownRouteStore.FILE_NAME)).read()
         // Fitted from the charge gauge and the speed, because this car publishes no battery
         // power and the kWh model therefore never trains on it (CP-052). Refitted on each
         // load rather than stored: it is a few thousand samples of arithmetic on a worker
@@ -468,7 +474,7 @@ class ChargeStopActivity : AppCompatActivity() {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     roads = null
-                    render(place, null, null, effective, emptyList(), null, null, null, 0, 0.0, null)
+                    render(place, null, null, null, emptyList(), null, null, 0, 0.0, null)
                     announce(
                         if (result is RoutingTransport.Result.Refused) routingRefusal(result)
                         else getString(R.string.charge_stop_no_route)
@@ -544,16 +550,16 @@ class ChargeStopActivity : AppCompatActivity() {
         settings: VehicleSettings.Values,
         planned: OrsDirections.Route?,
     ): Road {
-        val grade = RouteGrade.of(route.ascentMetres, route.descentMetres, settings.pack)
+        val price = price(route, rate, settings)
         return Road(
             kind = kind,
             route = route,
             chain = ChargeStopPlan.chain(
                 socPercent,
                 route.distanceKm,
-                routeRate(route, rate, settings),
+                price.rate,
                 settings.reservePercent,
-                grade,
+                price.grade,
                 settings.departurePercent,
             ),
             versus = planned?.let { RouteWhatIf.alternative(it, route, rate, settings.pack) },
@@ -569,10 +575,11 @@ class ChargeStopActivity : AppCompatActivity() {
         settings: VehicleSettings.Values,
     ) {
         val route = found.list[index].route
-        val effective = routeRate(route, effective, settings)
+        val price = price(route, effective, settings)
+        val effective = price.rate
         // The road ahead, which is the only elevation a forecast can use: CP-031 refused
         // the altitude behind the car and that refusal stands.
-        val grade = RouteGrade.of(route.ascentMetres, route.descentMetres, settings.pack)
+        val grade = price.grade
         // CP-062: the whole trip, leg by leg. `of` still answers about one charge and is what
         // the comparison rows and the drift companion read; this screen is about the trip.
         val chain = ChargeStopPlan.chain(
@@ -629,7 +636,7 @@ class ChargeStopActivity : AppCompatActivity() {
                 return@runOnUiThread
             }
             render(
-                found.place, route, chain, effective, chargers, grade, whatIf,
+                found.place, route, chain, price, chargers, whatIf,
                 found, index,
                 settings.departurePercent,
                 chargeLimitPercent,
@@ -752,9 +759,8 @@ class ChargeStopActivity : AppCompatActivity() {
         place: OrsGeocode.Place,
         route: OrsDirections.Route?,
         chain: ChargeStopPlan.Chain?,
-        rate: SocRate?,
+        price: RoadPrice?,
         chargers: List<Found?>,
-        grade: RouteGrade.Cost?,
         whatIf: RouteWhatIf.Result?,
         found: Roads?,
         index: Int,
@@ -785,17 +791,18 @@ class ChargeStopActivity : AppCompatActivity() {
             route.durationMinutes.toInt(),
             route.ascentMetres?.let { format(it, "%.0f") } ?: getString(R.string.value_unavailable),
             route.descentMetres?.let { format(it, "%.0f") } ?: getString(R.string.value_unavailable),
-            rate?.let { format(it.percentPerKm, "%.3f") } ?: getString(R.string.value_unavailable),
+            price?.rate?.let { format(it.percentPerKm, "%.3f") } ?: getString(R.string.value_unavailable),
         )
         // Its own line, and only when there is a profile: no line at all says "not known",
         // where a zero would say "flat road".
-        val gradeLine = grade?.let {
+        val gradeLine = price?.grade?.let {
             getString(
                 R.string.charge_stop_grade,
                 format(it.percent, "%+.1f"),
                 format(it.uncertaintyPercent, "%.1f"),
             )
         }
+        val knownLine = price?.drives?.takeIf { it > 0 }?.let { getString(R.string.charge_stop_known, it) }
         val chargeLimitLine = ChargeLimitAdvice.of(
             usesDepartureCharge = chain.stops.isNotEmpty(),
             departurePercent = departurePercent,
@@ -808,12 +815,12 @@ class ChargeStopActivity : AppCompatActivity() {
             )
         }
         binding.chargeStopDetail.text =
-            listOfNotNull(chargeLimitLine, detail, gradeLine).joinToString("\n")
+            listOfNotNull(chargeLimitLine, detail, gradeLine, knownLine).joinToString("\n")
 
         renderCharger(plan, chargers)
         renderWhatIf(whatIf)
         renderChoices(found, index, plan, charger, whatIf, chargers.size)
-        renderHandoff(place, plan, chargers, route, rate, grade)
+        renderHandoff(place, plan, chargers, route, price)
 
         // ORS routes are OpenStreetMap under ODbL. Showing this is the licence, not a courtesy.
         binding.chargeStopAttribution.visibility =
@@ -857,6 +864,18 @@ class ChargeStopActivity : AppCompatActivity() {
         }
         return chosen
     }
+
+    /** [routeRate] with the climb and the past drives of this road, and where the charge goes. */
+    private fun price(route: OrsDirections.Route, base: SocRate?, settings: VehicleSettings.Values): RoadPrice =
+        RoadPricing.price(
+            route,
+            routeRate(route, base, settings),
+            snapshot?.outsideTempCelsius?.toDouble()?.takeIf { it.isFinite() },
+            Mg4Variant.of(settings.usableCapacityKwhWhenNew, null),
+            settings.pack,
+            knownRoutes,
+            model?.thermalPercentPer100KmPerDegree ?: 0.0,
+        )
 
     private fun currentSoc(): Double? = snapshot?.socPercent?.toDouble() ?: preview(EXTRA_PREVIEW_SOC)
 
@@ -1256,14 +1275,13 @@ class ChargeStopActivity : AppCompatActivity() {
         plan: ChargeStopPlan.Plan,
         chargers: List<Found?>,
         route: OrsDirections.Route,
-        rate: SocRate?,
-        grade: RouteGrade.Cost?,
+        price: RoadPrice?,
     ) {
         // The adapter takes the plan as it was planned: the destination, and every stop on the
         // way to it (CP-062 rule 8). Which of them the single-point channels get is
         // [ChargeStopHandoff]'s decision, tested there.
         val stops = if (plan is ChargeStopPlan.Plan.Stop) chargers.filterNotNull() else emptyList()
-        followed = follow(plan, chargers.firstOrNull(), route, rate, grade)
+        followed = follow(plan, chargers.firstOrNull(), route, price)
         // Shape points only for a plan the companions can follow: the car then counts to the next
         // of them, and the leg's arithmetic on the followed plan is what stands in for its figure.
         // And only when the driver has not switched them off in the settings.
@@ -1298,18 +1316,17 @@ class ChargeStopActivity : AppCompatActivity() {
         plan: ChargeStopPlan.Plan,
         charger: Found?,
         route: OrsDirections.Route,
-        rate: SocRate?,
-        grade: RouteGrade.Cost?,
+        price: RoadPrice?,
     ): FollowedPlan.Values? {
         val soc = currentSoc() ?: return null
-        val base = rate ?: return null
+        val base = price?.rate ?: return null
         val legKm = when (plan) {
             is ChargeStopPlan.Plan.NoStop -> route.distanceKm
             is ChargeStopPlan.Plan.Stop -> charger?.alongKm ?: return null
             is ChargeStopPlan.Plan.Refused -> return null
         }
         if (!legKm.isFinite() || legKm <= 0.0) return null
-        val effective = ChargeStopPlan.effectiveRate(base, route.distanceKm, grade)
+        val effective = ChargeStopPlan.effectiveRate(base, route.distanceKm, price.grade)
         SaicNav.connect(this)
         val odometer = runCatching { SaicNav.totalMileageKm() }.getOrNull()?.toDouble()
             ?: snapshot?.odometerKm?.toDouble()
@@ -1327,6 +1344,8 @@ class ChargeStopActivity : AppCompatActivity() {
             ),
             sections = route.sections,
             toStop = charger != null && plan is ChargeStopPlan.Plan.Stop,
+            curve = price.curve?.upTo(legKm),
+            curveMeasured = price.drives > 0,
         )
     }
 

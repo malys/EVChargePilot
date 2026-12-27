@@ -125,7 +125,7 @@
                 android:gravity="center_horizontal"
                 android:orientation="vertical">
 
-                <FrameLayout
+                <RelativeLayout
                     android:id="@+id/splitArcFrame"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
@@ -137,11 +137,15 @@
                         android:layout_height="match_parent"
                         android:importantForAccessibility="no" />
 
-                    <!-- Sized to the arc, so the figure grows and shrinks with it. -->
+                    <!-- Sized to the arc, so the figure grows and shrinks with it. Tied to its edges, not
+                         to the parent's: a figure once grown then held the row open, and the
+                         column scrolled instead of shrinking the gauges. -->
                     <TextView
                         android:id="@+id/splitConsumption"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:layout_alignTop="@id/splitArc"
+                        android:layout_alignBottom="@id/splitArc"
                         android:autoSizeMaxTextSize="@dimen/chargepilot_text_hero"
                         android:autoSizeMinTextSize="@dimen/chargepilot_text_split_range_floor"
                         android:autoSizeTextType="uniform"
@@ -151,7 +155,7 @@
                         android:padding="@dimen/chargepilot_split_arc_inset"
                         android:text="@string/value_unavailable"
                         android:textAppearance="@style/Text.EV.Display" />
-                </FrameLayout>
+                </RelativeLayout>
 
                 <TextView
                     android:id="@+id/splitConsumptionSpan"
@@ -162,6 +166,17 @@
                     android:maxLines="2"
                     android:textAppearance="@style/Text.EV.Secondary"
                     tools:text="kWh/100 km · 15 km" />
+
+                <!-- The same figure over the whole journey, its short stops included. -->
+                <TextView
+                    android:id="@+id/splitConsumptionTrip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textAppearance="@style/Text.EV.Body"
+                    tools:text="Trip 17.4" />
             </LinearLayout>
 
             <!-- This drive's eco score, out of 100, coloured by how good it is. -->
@@ -188,6 +203,17 @@
                     android:maxLines="2"
                     android:textAppearance="@style/Text.EV.Secondary"
                     tools:text="Économe" />
+
+                <!-- The same figure over the whole journey, its short stops included. -->
+                <TextView
+                    android:id="@+id/splitEcoTrip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textAppearance="@style/Text.EV.Body"
+                    tools:text="Trip 78" />
             </LinearLayout>
         </LinearLayout>
 
@@ -239,7 +265,7 @@
                 android:id="@+id/splitMargin"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textAppearance="@style/Text.EV.Body"
                 android:visibility="gone"
                 tools:text="≈ 354 km · 72 % on arrival" />
