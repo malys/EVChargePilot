@@ -46,6 +46,12 @@ class HealthTrendView @JvmOverloads constructor(
         textSize = resources.getDimension(R.dimen.text_label)
         textAlign = Paint.Align.CENTER
     }
+    /** The card's colour around each value, or a grid line behind it strikes it through. */
+    private val haloPaint = Paint(valuePaint).apply {
+        color = ContextCompat.getColor(context, R.color.ev_surface)
+        style = Paint.Style.STROKE
+        strokeWidth = HALO_DP * density
+    }
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = accent
         strokeWidth = LINE_DP * density
@@ -105,6 +111,7 @@ class HealthTrendView @JvmOverloads constructor(
         points.forEachIndexed { index, point ->
             val percent = point.percent ?: return@forEachIndexed
             canvas.drawCircle(x(index), y(percent), DOT_DP * density, markPaint)
+            canvas.drawText(format(percent), x(index), y(percent + point.band) - gap, haloPaint)
             canvas.drawText(format(percent), x(index), y(percent + point.band) - gap, valuePaint)
         }
     }
@@ -120,6 +127,7 @@ class HealthTrendView @JvmOverloads constructor(
         private const val LINE_DP = 2f
         private const val DOT_DP = 6f
         private const val BAND_DP = 16f
+        private const val HALO_DP = 6f
 
         /**
          * The last [MAX_MONTHS] months of [source], and of it alone: two sources measure at two

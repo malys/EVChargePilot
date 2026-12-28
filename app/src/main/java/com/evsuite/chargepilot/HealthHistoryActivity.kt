@@ -5,7 +5,6 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.evsuite.chargepilot.databinding.ActivityHealthHistoryBinding
 import com.evsuite.hardware.telemetry.SohEnergySource
-import com.evsuite.hardware.telemetry.StateOfHealthEstimate
 import com.evsuite.hardware.telemetry.StateOfHealthEstimator
 import com.evsuite.hardware.telemetry.StateOfHealthResult
 import java.util.Locale
@@ -63,17 +62,14 @@ class HealthHistoryActivity : AppCompatActivity() {
             getString(source.label),
             learned.months.filter { it.source == source && it.month >= first }.sumOf { it.windowCount },
         )
-        binding.healthTrendText.text = trendText(estimate)
-    }
-
-    private fun trendText(estimate: StateOfHealthEstimate?): String {
-        val trend = estimate?.trendPercentPoints
-            ?: return getString(R.string.battery_health_trend_unavailable)
-        return getString(
+        // No "not yet" here: that figure looks at the ledger alone, a few months under a longer chart.
+        val trend = estimate?.trendPercentPoints ?: return
+        binding.healthTrendText.text = getString(
             R.string.battery_health_trend,
             String.format(Locale.getDefault(), "%+.1f pt", trend),
             estimate.spanDays,
         )
+        binding.healthTrendText.visibility = View.VISIBLE
     }
 }
 
