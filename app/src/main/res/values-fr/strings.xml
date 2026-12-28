@@ -721,6 +721,9 @@ Consommation %6$s %% par km</string>
     <string name="battery_health_provisional">Provisoire : %1$d sur %2$d décharges de %3$.0f points mesurées</string>
     <string name="battery_health_sessions_label">charges</string>
     <string name="battery_health_stress_label" formatted="false">forte puissance, froid ou sous 20 %, ce mois</string>
+    <string name="health_history_title">État de santé par mois</string>
+    <string name="health_history_legend">%1$s · %2$d décharges mesurées · barre claire : marge d’erreur</string>
+    <string name="health_history_empty">Aucun mois mesuré pour l’instant. Un mois apparaît après une décharge d’au moins %1$.0f points.</string>
     <string name="advice_scores_title">Note éco par trajet</string>
     <string name="advice_scores_legend">%1$d derniers trajets · moyenne %2$d / 100 · sous la moyenne en orange</string>
     <string name="advice_braking_title">Freinages brusques aux 10 km</string>

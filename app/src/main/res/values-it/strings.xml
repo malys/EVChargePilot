@@ -700,6 +700,9 @@
     <string name="battery_health_provisional">Provvisorio: %1$d di %2$d scariche di %3$.0f punti misurate</string>
     <string name="battery_health_sessions_label">ricariche</string>
     <string name="battery_health_stress_label" formatted="false">alta potenza, freddo o sotto 20 %, questo mese</string>
+    <string name="health_history_title">Stato di salute per mese</string>
+    <string name="health_history_legend">%1$s · %2$d scariche misurate · barra chiara: margine di errore</string>
+    <string name="health_history_empty">Nessun mese misurato finora. Un mese appare dopo una scarica di almeno %1$.0f punti.</string>
     <string name="advice_scores_title">Voto eco per viaggio</string>
     <string name="advice_scores_legend">ultimi %1$d viaggi · media %2$d / 100 · sotto la media in arancione</string>
     <string name="advice_braking_title">Frenate brusche ogni 10 km</string>

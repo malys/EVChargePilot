@@ -77,16 +77,24 @@
             android:orientation="vertical">
 
             <!-- The estimate, its band on a 0–100 % track, the mark at the figure the driver
-                 declared, and — right under it — the action that copies it into the settings. -->
+                 declared, and — right under it — the action that copies it into the settings.
+                 A tap anywhere else on the card opens the same figure month by month. -->
             <LinearLayout
+                android:id="@+id/healthCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
                 android:orientation="vertical"
                 android:padding="@dimen/spacing_md">
 
                 <TextView
                     style="@style/Text.EV.ReadoutLabel"
+                    android:drawableEnd="@drawable/ic_action_trend"
+                    android:drawablePadding="@dimen/spacing_sm"
+                    android:gravity="center_vertical"
                     android:text="@string/battery_health_state_of_health" />
 
                 <!-- CP-085. The hero style sized into a fixed box: the value always carries its

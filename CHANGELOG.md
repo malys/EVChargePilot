@@ -6,6 +6,9 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- **State of health by month.** A tap on the state of health opens its evolution: one dot per month
+  on its margin of error, for the last 24 months, from the same source as the figure tapped. Months
+  are kept in `monthly-health.txt`, on the head unit only, after the battery ledger drops them.
 - **Three reserves instead of one (CP-102).** 5 % at home, 10 % at any other destination, 15 % at a
   charging stop, each set in *Vehicle and reserve*. Home is the favourite marked with the house
   button, and it travels in the settings file. A reserve already set is kept: the stop's is never

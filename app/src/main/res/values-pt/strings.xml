@@ -700,6 +700,9 @@
     <string name="battery_health_provisional">Provisório: %1$d de %2$d descargas de %3$.0f pontos medidas</string>
     <string name="battery_health_sessions_label">carregamentos</string>
     <string name="battery_health_stress_label" formatted="false">potência alta, frio ou abaixo de 20 %, este mês</string>
+    <string name="health_history_title">Estado de saúde por mês</string>
+    <string name="health_history_legend">%1$s · %2$d descargas medidas · barra clara: margem de erro</string>
+    <string name="health_history_empty">Ainda nenhum mês medido. Um mês aparece após uma descarga de pelo menos %1$.0f pontos.</string>
     <string name="advice_scores_title">Nota eco por viagem</string>
     <string name="advice_scores_legend">últimas %1$d viagens · média %2$d / 100 · abaixo da média a laranja</string>
     <string name="advice_braking_title">Travagens bruscas por 10 km</string>

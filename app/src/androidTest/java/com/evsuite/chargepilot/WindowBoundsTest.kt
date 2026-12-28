@@ -198,6 +198,7 @@ class WindowBoundsTest : Instrumentation() {
                 val root = activity.findViewById<ViewGroup>(android.R.id.content)
                 ready = root.width > 0 && root.height > 0 && !root.isLayoutRequested && when (activity) {
                     is BatteryHealthActivity -> activity.findViewById<TextView>(R.id.healthValue).text.contains('%')
+                    is HealthHistoryActivity -> activity.findViewById<TextView>(R.id.healthLegend).text.isNotBlank()
                     is ChargeHistoryActivity -> activity.findViewById<ViewGroup>(R.id.chargeRows).childCount > 0
                     is TripHistoryActivity -> activity.findViewById<android.widget.ListView>(R.id.historyList).count > 0 &&
                         activity.findViewById<TextView>(R.id.overviewWindowEnergy).text.isNotBlank()

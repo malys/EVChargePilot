@@ -18,7 +18,6 @@ import com.evsuite.hardware.telemetry.ChargeEnergyReport
 import com.evsuite.hardware.telemetry.DrivingStress
 import com.evsuite.hardware.telemetry.EnergyTripHistoryStore
 import com.evsuite.hardware.telemetry.MonthlyDrivingStress
-import com.evsuite.hardware.telemetry.SohEnergySource
 import com.evsuite.hardware.telemetry.StateOfHealthEstimate
 import com.evsuite.hardware.telemetry.StateOfHealthEstimator
 import com.evsuite.hardware.telemetry.StateOfHealthResult
@@ -108,6 +107,9 @@ class BatteryHealthActivity : PrimaryNavigationActivity() {
         binding = ActivityBatteryHealthBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.applyAction.setOnClickListener { apply() }
+        binding.healthCard.setOnClickListener {
+            startActivity(Intent(this, HealthHistoryActivity::class.java))
+        }
         binding.chargeHistoryAction.setOnClickListener {
             startActivity(Intent(this, ChargeHistoryActivity::class.java))
         }
@@ -250,13 +252,7 @@ class BatteryHealthActivity : PrimaryNavigationActivity() {
     }
 
     private fun evidenceText(estimate: StateOfHealthEstimate, text: ProvenanceText): String {
-        val source = getString(
-            when (estimate.source) {
-                SohEnergySource.VEHICLE_COUNTERS -> R.string.battery_health_source_counters
-                SohEnergySource.PACK_PAIR_INTEGRAL -> R.string.battery_health_source_pack_pair
-                SohEnergySource.OBSERVED_PAIR -> R.string.battery_health_source_observed_pair
-            }
-        )
+        val source = getString(estimate.source.label)
         val capacity = text.render(estimate.usableCapacityKwh, PATTERN_ENERGY)
         val evidence = if (estimate.coldWindowsExcluded > 0) {
             getString(

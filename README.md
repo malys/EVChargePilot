@@ -144,7 +144,8 @@ temporary file on USB. No archive copy accumulates on AAOS.
   names the mildest slowdown that removes the charging stop. A second road, and a motorway-free
   one when the plan needs a stop, are compared on distance, time and charge; pick one and the
   plan and the hand-off to the car follow it. It never recommends a speed or a road.
-- A battery page: the pack's state of health measured rather than declared, how long since its
+- A battery page: the pack's state of health measured rather than declared — tap it to see it month
+  by month — how long since its
   charge gauge last had a full charge to anchor itself on, what the pack has been subjected to,
   and what the last charge cost — points gained, duration, and approximate energy and mean power
   where this app watched the whole session. Read-only, like every other screen: no charge limit,

@@ -746,6 +746,9 @@ Spending %6$s %% per km</string>
     <string name="battery_health_provisional">Provisional: %1$d of %2$d discharges of %3$.0f points measured</string>
     <string name="battery_health_sessions_label">charges</string>
     <string name="battery_health_stress_label" formatted="false">hard power, cold or under 20 %, this month</string>
+    <string name="health_history_title">State of health by month</string>
+    <string name="health_history_legend">%1$s · %2$d discharges measured · light bar: margin of error</string>
+    <string name="health_history_empty">No month measured yet. A month appears after one discharge of %1$.0f points or more.</string>
     <string name="advice_scores_title">Eco score per trip</string>
     <string name="advice_scores_legend">last %1$d trips · average %2$d / 100 · below average in orange</string>
     <string name="advice_braking_title">Hard braking per 10 km</string>
