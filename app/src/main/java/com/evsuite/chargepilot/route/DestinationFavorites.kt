@@ -25,6 +25,10 @@ object DestinationFavorites {
     /** The driver's order, one label per line, kept apart so [PREFS] stays label -> place. */
     private const val ORDER_PREFS = "chargepilot_destination_favorites_order"
     private const val KEY_ORDER = "order"
+    private const val KEY_HOME = "home"
+
+    /** A place searched again lands near the saved one, not on it. */
+    private const val HOME_RADIUS_KM = 0.3
 
     /** The file format's cap, so what a stick can carry and what this can hold are one number. */
     const val MAX_FAVORITES = RoutingConfig.MAX_DESTINATIONS
@@ -55,7 +59,23 @@ object DestinationFavorites {
         return true
     }
 
+    /** The place the driver marked as home, where a low arrival is fine; null when none is. */
+    fun home(context: Context): OrsGeocode.Place? {
+        val label = orderPrefs(context).getString(KEY_HOME, null) ?: return null
+        return prefs(context).getString(label, null)?.let { parse(label, it) }
+    }
+
+    /** Marks [label] as home in place of any other, or with null marks none. */
+    fun setHome(context: Context, label: String?) {
+        orderPrefs(context).edit().putString(KEY_HOME, label).apply()
+    }
+
+    fun isHome(context: Context, place: OrsGeocode.Place): Boolean = home(context)?.let {
+        RouteGeometry.distanceKm(it.longitude, it.latitude, place.longitude, place.latitude) <= HOME_RADIUS_KM
+    } ?: false
+
     fun remove(context: Context, label: String) {
+        if (home(context)?.label == label) setHome(context, null)
         prefs(context).edit().remove(label).apply()
         writeOrder(context, order(context) - label)
     }
@@ -73,8 +93,10 @@ object DestinationFavorites {
         val value = prefs.getString(from, null) ?: return false
         if (prefs.contains(label)) return false
         val current = all(context).map { it.label }
+        val wasHome = home(context)?.label == from
         prefs.edit().remove(from).putString(label, value).apply()
         writeOrder(context, current.map { if (it == from) label else it })
+        if (wasHome) setHome(context, label)
         return true
     }
 

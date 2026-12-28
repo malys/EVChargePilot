@@ -6,7 +6,7 @@ import com.evsuite.hardware.telemetry.StateOfHealthResult
 import com.evsuite.hardware.telemetry.ChargeStopPlan
 
 /**
- * The six numbers about *this* car and *this* driver that the app used to answer for them.
+ * The eight numbers about *this* car and *this* driver that the app used to answer for them.
  *
  * A pack capacity from a specification sheet, a health of 100 % because nothing measured it, a
  * charger power floor and a reserve were constants in `ChargeStopActivity` — each with a
@@ -27,7 +27,10 @@ object VehicleSettings {
      * @param usableCapacityKwhWhenNew what the pack held new, not what it holds now.
      * @param stateOfHealthPercent what the driver believes is left of it.
      * @param minChargerPowerKw below this a mid-route stop is an overnight.
-     * @param reservePercent charge the plan refuses to spend.
+     * @param reservePercent charge to have left at a destination that is not home.
+     * @param homeReservePercent the same at home, where the car charges anyway.
+     * @param stopReservePercent charge to reach a charging stop with: it may be broken or taken,
+     *   and the next one has to be in reach.
      * @param departurePercent charge a planned stop is left with, for a trip that needs more
      *   than one of them. How long the driver plugs in is theirs; this is where they say it.
      * @param referenceConsumptionKwhPer100Km the consumption the trip screen measures a drive
@@ -46,7 +49,12 @@ object VehicleSettings {
          * than a new one; a health the driver typed still wins.
          */
         val measuredHealthPercent: Double? = null,
+        val homeReservePercent: Double = DEFAULT_HOME_RESERVE_PERCENT,
+        val stopReservePercent: Double = DEFAULT_STOP_RESERVE_PERCENT,
     ) {
+        /** These figures for a trip that ends at home, or not: [reservePercent] is the arrival's. */
+        fun arrivingAt(home: Boolean): Values = if (home) copy(reservePercent = homeReservePercent) else this
+
         /** The health forecasts use: the driver's, else the measured one, else 100 %. */
         val effectiveHealthPercent: Double
             get() = measuredHealthPercent
@@ -83,6 +91,8 @@ object VehicleSettings {
         reserve: String,
         departure: String,
         reference: String = "",
+        homeReserve: String = "",
+        stopReserve: String = "",
     ): Parsed {
         val capacityKwh = number(capacity, DEFAULT_CAPACITY_KWH)
             ?.takeIf { it in CAPACITY_RANGE } ?: return Parsed.Refused(Field.CAPACITY)
@@ -92,10 +102,14 @@ object VehicleSettings {
             ?.takeIf { it in MIN_POWER_RANGE } ?: return Parsed.Refused(Field.MIN_POWER)
         val reservePercent = number(reserve, DEFAULT_RESERVE_PERCENT)
             ?.takeIf { it in RESERVE_RANGE } ?: return Parsed.Refused(Field.RESERVE)
-        // Above the reserve, not merely inside its own range: a stop left with less charge than
+        val homeReservePercent = number(homeReserve, defaultHomeReserve(reservePercent))
+            ?.takeIf { it in RESERVE_RANGE } ?: return Parsed.Refused(Field.RESERVE)
+        val stopReservePercent = number(stopReserve, defaultStopReserve(reservePercent))
+            ?.takeIf { it in RESERVE_RANGE } ?: return Parsed.Refused(Field.RESERVE)
+        // Above both reserves, not merely inside its own range: a stop left with less charge than
         // the plan refuses to spend buys no kilometres, and the chain would say so leg after leg.
         val departurePercent = number(departure, DEFAULT_DEPARTURE_PERCENT)
-            ?.takeIf { it in DEPARTURE_RANGE && it > reservePercent }
+            ?.takeIf { it in DEPARTURE_RANGE && it > maxOf(reservePercent, stopReservePercent) }
             ?: return Parsed.Refused(Field.DEPARTURE)
         val referenceConsumption = number(reference, DEFAULT_REFERENCE_CONSUMPTION)
             ?.takeIf { it in REFERENCE_RANGE } ?: return Parsed.Refused(Field.REFERENCE)
@@ -103,6 +117,8 @@ object VehicleSettings {
             Values(
                 capacityKwh, healthPercent, powerKw, reservePercent, departurePercent,
                 referenceConsumption,
+                homeReservePercent = homeReservePercent,
+                stopReservePercent = stopReservePercent,
             )
         )
     }
@@ -117,6 +133,8 @@ object VehicleSettings {
             reservePercent = prefs.getFloat(KEY_RESERVE, Float.NaN).toDouble(),
             departurePercent = prefs.getFloat(KEY_DEPARTURE, Float.NaN).toDouble(),
             referenceConsumptionKwhPer100Km = prefs.getFloat(KEY_REFERENCE, Float.NaN).toDouble(),
+            homeReservePercent = prefs.getFloat(KEY_HOME_RESERVE, Float.NaN).toDouble(),
+            stopReservePercent = prefs.getFloat(KEY_STOP_RESERVE, Float.NaN).toDouble(),
         )
         val measured = (LocalBatteryLearning.latest?.health as? StateOfHealthResult.Ready)
             ?.estimate?.stateOfHealthPercent?.value
@@ -142,7 +160,20 @@ object VehicleSettings {
             .takeIf { it in DEPARTURE_RANGE } ?: DEFAULT_DEPARTURE_PERCENT,
         referenceConsumptionKwhPer100Km = values.referenceConsumptionKwhPer100Km
             .takeIf { it in REFERENCE_RANGE } ?: DEFAULT_REFERENCE_CONSUMPTION,
+        homeReservePercent = values.homeReservePercent.takeIf { it in RESERVE_RANGE }
+            ?: defaultHomeReserve(reserveOf(values)),
+        stopReservePercent = values.stopReservePercent.takeIf { it in RESERVE_RANGE }
+            ?: defaultStopReserve(reserveOf(values)),
     )
+
+    private fun reserveOf(values: Values): Double =
+        values.reservePercent.takeIf { it in RESERVE_RANGE } ?: DEFAULT_RESERVE_PERCENT
+
+    /** Never above the reserve a driver already lowered. */
+    fun defaultHomeReserve(reservePercent: Double): Double = minOf(DEFAULT_HOME_RESERVE_PERCENT, reservePercent)
+
+    /** Never under the reserve a driver already raised. */
+    fun defaultStopReserve(reservePercent: Double): Double = maxOf(DEFAULT_STOP_RESERVE_PERCENT, reservePercent)
 
     fun write(context: Context, values: Values) {
         context.applicationContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
@@ -153,6 +184,8 @@ object VehicleSettings {
             .putFloat(KEY_RESERVE, values.reservePercent.toFloat())
             .putFloat(KEY_DEPARTURE, values.departurePercent.toFloat())
             .putFloat(KEY_REFERENCE, values.referenceConsumptionKwhPer100Km.toFloat())
+            .putFloat(KEY_HOME_RESERVE, values.homeReservePercent.toFloat())
+            .putFloat(KEY_STOP_RESERVE, values.stopReservePercent.toFloat())
             .apply()
     }
 
@@ -185,6 +218,12 @@ object VehicleSettings {
 
     /** `ChargeStopPlan.DEFAULT_RESERVE_PERCENT`, restated where a driver can change it. */
     const val DEFAULT_RESERVE_PERCENT = 10.0
+
+    /** Owner's figures, 2026-12-28: 5 % is fine where the car charges anyway. */
+    const val DEFAULT_HOME_RESERVE_PERCENT = 5.0
+
+    /** About 30 km of motorway above [DEFAULT_HOME_RESERVE_PERCENT]: the next service area. */
+    const val DEFAULT_STOP_RESERVE_PERCENT = 15.0
 
     /** `ChargeStopPlan.DEFAULT_DEPARTURE_PERCENT`, restated where a driver can change it. */
     const val DEFAULT_DEPARTURE_PERCENT = ChargeStopPlan.DEFAULT_DEPARTURE_PERCENT
@@ -220,6 +259,8 @@ object VehicleSettings {
     private const val KEY_HEALTH = "state_of_health_percent"
     private const val KEY_MIN_POWER = "min_charger_power_kw"
     private const val KEY_RESERVE = "reserve_percent"
+    private const val KEY_HOME_RESERVE = "home_reserve_percent"
+    private const val KEY_STOP_RESERVE = "stop_reserve_percent"
     private const val KEY_DEPARTURE = "departure_percent"
     private const val KEY_REFERENCE = "reference_consumption_kwh_per_100km"
 }

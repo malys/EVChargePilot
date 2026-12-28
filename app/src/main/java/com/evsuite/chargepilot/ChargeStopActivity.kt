@@ -17,6 +17,7 @@ import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.evsuite.chargepilot.databinding.ActivityChargeStopBinding
+import com.evsuite.chargepilot.route.DestinationFavorites
 import com.evsuite.chargepilot.route.LocationSource
 import com.google.android.material.button.MaterialButton
 import com.evsuite.chargepilot.route.OpenChargeMap
@@ -418,7 +419,7 @@ class ChargeStopActivity : AppCompatActivity() {
         val socPercent = currentSoc()
         // The driver's own figures (CP-054), read on the main thread because they are four
         // numbers in a preferences file and the worker below must not race the settings screen.
-        val settings = VehicleSettings.read(this)
+        val settings = settingsFor(place)
         val effective = rate ?: SocRateEstimator.fromVehicleRange(
             socPercent,
             currentRange(),
@@ -532,7 +533,7 @@ class ChargeStopActivity : AppCompatActivity() {
             "driver chose road ${index + 1} of ${found.list.size}: ${found.list[index].kind}"
         }
         val socPercent = currentSoc()
-        val settings = VehicleSettings.read(this)
+        val settings = settingsFor(found.place)
         val effective = rate ?: SocRateEstimator.fromVehicleRange(
             socPercent,
             currentRange(),
@@ -540,6 +541,10 @@ class ChargeStopActivity : AppCompatActivity() {
         announce(getString(R.string.charge_stop_routing))
         worker.execute { planOn(found, index, socPercent, effective, settings) }
     }
+
+    /** The driver's figures, with the reserve that goes with where this trip ends. */
+    private fun settingsFor(place: OrsGeocode.Place): VehicleSettings.Values =
+        VehicleSettings.read(this).arrivingAt(DestinationFavorites.isHome(this, place))
 
     /** One road, chained like the planned one so every row answers the same question. */
     private fun road(
@@ -561,6 +566,7 @@ class ChargeStopActivity : AppCompatActivity() {
                 settings.reservePercent,
                 price.grade,
                 settings.departurePercent,
+                stopReservePercent = settings.stopReservePercent,
             ),
             versus = planned?.let { RouteWhatIf.alternative(it, route, rate, settings.pack) },
         )
@@ -589,6 +595,7 @@ class ChargeStopActivity : AppCompatActivity() {
             settings.reservePercent,
             grade,
             settings.departurePercent,
+            stopReservePercent = settings.stopReservePercent,
         )
         // The leg being driven now. Every figure that predates CP-062 — the charger card, the
         // comparison, the hand-off, the drift — is about that leg and reads it here.
@@ -703,15 +710,52 @@ class ChargeStopActivity : AppCompatActivity() {
             ValidationProbe.record(ValidationQuestion.CHARGERS) { "no charger key configured" }
             return null
         }
+        val reachKm = Found.reachKm(leg.startKm, afterKm, leg.startPercent, settings.stopReservePercent)
+        val before = search(
+            route, (afterKm - OpenChargeMap.WINDOW_KM).coerceAtLeast(leg.startKm), afterKm, credentials, settings,
+        ) ?: return null
+        // The stop may be broken or taken: the road just after it is asked about too, as far as
+        // the margin kept for that would carry the car, and never up to the destination itself.
+        val afterEndKm = reachKm.coerceAtMost(route.distanceKm - OpenChargeMap.CORRIDOR_KM)
+        val after = if (before.isEmpty()) emptyList()
+        else search(route, afterKm, afterEndKm, credentials, settings).orEmpty()
+        val candidates = (before + after).distinct().mapNotNull { charger ->
+            val alongKm = RouteGeometry.distanceAlongKm(
+                route.points,
+                charger.longitude,
+                charger.latitude,
+                OpenChargeMap.CORRIDOR_KM,
+            ) ?: return@mapNotNull null
+            if (alongKm <= leg.startKm) return@mapNotNull null
+            val arrival = ChargeStopPlan.of(
+                leg.startPercent,
+                alongKm - leg.startKm,
+                rate,
+                Found.FALLBACK_RESERVE_PERCENT,
+            ) as? ChargeStopPlan.Plan.NoStop
+            Found(charger, alongKm, arrival?.arrivalPercent)
+        }
+        // The last one before the floor, not the nearest: the nearest wastes the range the
+        // car still has, and this is the one the ticket asked for.
+        return Found.choose(candidates, afterKm, reachKm)
+    }
+
+    /** The usable chargers along one stretch of [route]; null when nothing could be asked. */
+    private fun search(
+        route: OrsDirections.Route,
+        fromKm: Double,
+        toKm: Double,
+        credentials: RoutingCredentials.Values,
+        settings: VehicleSettings.Values,
+    ): List<OpenChargeMap.Charger>? {
         val window = RouteGeometry.window(
             route.points,
-            (afterKm - OpenChargeMap.WINDOW_KM).coerceAtLeast(leg.startKm),
-            afterKm,
+            fromKm,
+            toKm,
         )
         if (window.size < 2) {
             ValidationProbe.record(ValidationQuestion.CHARGERS) {
-                "the ${OpenChargeMap.WINDOW_KM} km window before km " +
-                    "${probeFormat(afterKm, "%.0f")} held ${window.size} route point(s): no search"
+                "the window up to km ${probeFormat(toKm, "%.0f")} held ${window.size} route point(s): no search"
             }
             return null
         }
@@ -725,7 +769,7 @@ class ChargeStopActivity : AppCompatActivity() {
         val found = OpenChargeMap.parse(body, settings.minChargerPowerKw)
         ValidationProbe.record(ValidationQuestion.CHARGERS) {
             val powers = found.mapNotNull { it.powerKw }
-            "window ends at km ${probeFormat(afterKm, "%.0f")}, " +
+            "window ends at km ${probeFormat(toKm, "%.0f")}, " +
                 "min ${probeFormat(settings.minChargerPowerKw, "%.0f")} kW: " +
                 "${found.size} charger(s), power " +
                 (powers.minOrNull()?.let { low ->
@@ -734,25 +778,6 @@ class ChargeStopActivity : AppCompatActivity() {
                 ", operational=${found.count { it.operational == true }}"
         }
         return found
-            .mapNotNull { charger ->
-                val alongKm = RouteGeometry.distanceAlongKm(
-                    route.points,
-                    charger.longitude,
-                    charger.latitude,
-                    OpenChargeMap.CORRIDOR_KM,
-                ) ?: return@mapNotNull null
-                if (alongKm > afterKm || alongKm <= leg.startKm) return@mapNotNull null
-                val arrival = ChargeStopPlan.of(
-                    leg.startPercent,
-                    alongKm - leg.startKm,
-                    rate,
-                    settings.reservePercent,
-                ) as? ChargeStopPlan.Plan.NoStop
-                Found(charger, alongKm, arrival?.arrivalPercent)
-            }
-            // The last one before the floor, not the nearest: the nearest wastes the range the
-            // car still has, and this is the one the ticket asked for.
-            .maxByOrNull { it.alongKm }
     }
 
     private fun render(
@@ -948,7 +973,9 @@ class ChargeStopActivity : AppCompatActivity() {
             // hundreds of kilometres from the stop it is written under (CP-062 rule 6).
             // The first stop's charger has its own card under the plan; repeating it here put
             // the same long line on screen twice.
-            val named = chargers.getOrNull(index)?.takeIf { index > 0 }?.let { chargerLine(it) }
+            val named = chargers.getOrNull(index)?.takeIf { index > 0 }?.let {
+                chargerLine(it) + "\n  " + fallbackLine(it)
+            }
             lines += listOfNotNull(line, named?.let { "  $it" }).joinToString("\n")
         }
         val tail = chain.arrival?.let {
@@ -977,6 +1004,16 @@ class ChargeStopActivity : AppCompatActivity() {
         )
         is ChargeStopPlan.Plan.Refused -> refused(plan.reason)
     }
+
+    /** Where to go if the stop is out of order, or that nothing is known to be in reach. */
+    private fun fallbackLine(found: Found): String = found.fallback?.let {
+        getString(
+            R.string.charge_stop_charger_fallback,
+            it.charger.name,
+            format(it.alongKm - found.alongKm, "%.0f"),
+            it.arrivalPercent?.let { left -> format(left, "%.0f") } ?: getString(R.string.value_unavailable),
+        )
+    } ?: getString(R.string.charge_stop_charger_no_fallback)
 
     private fun chargerLine(found: Found): String = getString(
         R.string.charge_stop_charger,
@@ -1121,7 +1158,7 @@ class ChargeStopActivity : AppCompatActivity() {
         lines += getString(R.string.route_choices_requests, found.requests)
         // Legs multiply requests, so the multiplication is on the card rather than in a log.
         if (chargerSearches > 0) {
-            lines += getString(R.string.charge_stop_chain_searches, chargerSearches)
+            lines += getString(R.string.charge_stop_chain_searches, chargerSearches * 2)
         }
         binding.routeChoices.visibility = View.VISIBLE
         binding.routeChoices.text = headlined(lines.joinToString("\n"))
@@ -1281,7 +1318,7 @@ class ChargeStopActivity : AppCompatActivity() {
         // way to it (CP-062 rule 8). Which of them the single-point channels get is
         // [ChargeStopHandoff]'s decision, tested there.
         val stops = if (plan is ChargeStopPlan.Plan.Stop) chargers.filterNotNull() else emptyList()
-        followed = follow(plan, chargers.firstOrNull(), route, price)
+        followed = follow(place, plan, chargers.firstOrNull(), route, price)
         // Shape points only for a plan the companions can follow: the car then counts to the next
         // of them, and the leg's arithmetic on the followed plan is what stands in for its figure.
         // And only when the driver has not switched them off in the settings.
@@ -1313,6 +1350,7 @@ class ChargeStopActivity : AppCompatActivity() {
      * says so rather than guessing from a trip that may not have been started.
      */
     private fun follow(
+        place: OrsGeocode.Place,
         plan: ChargeStopPlan.Plan,
         charger: Found?,
         route: OrsDirections.Route,
@@ -1331,7 +1369,7 @@ class ChargeStopActivity : AppCompatActivity() {
         val odometer = runCatching { SaicNav.totalMileageKm() }.getOrNull()?.toDouble()
             ?: snapshot?.odometerKm?.toDouble()
             ?: return null
-        val settings = VehicleSettings.read(this)
+        val settings = settingsFor(place)
         return FollowedPlan.Values(
             committedAtMs = System.currentTimeMillis(),
             odometerAtDepartureKm = odometer,
@@ -1340,7 +1378,8 @@ class ChargeStopActivity : AppCompatActivity() {
                 socAtDeparturePercent = soc,
                 plannedRatePercentPerKm = effective.percentPerKm,
                 plannedUncertaintyPercentPerKm = effective.uncertaintyPercentPerKm,
-                reservePercent = settings.reservePercent,
+                reservePercent = if (plan is ChargeStopPlan.Plan.Stop) settings.stopReservePercent
+                else settings.reservePercent,
             ),
             sections = route.sections,
             toStop = charger != null && plan is ChargeStopPlan.Plan.Stop,
@@ -1494,6 +1533,7 @@ class ChargeStopActivity : AppCompatActivity() {
         return SplitCompanion.intent(
             list, chosen, target.toStop, routeKm,
             shaped = target.shapePoints > 0, stopKm = target.firstStopKm,
+            home = found?.let { DestinationFavorites.isHome(this, it.place) } == true,
         )
     }
 
@@ -1717,12 +1757,13 @@ class ChargeStopActivity : AppCompatActivity() {
         } else {
             null
         }
-        binding.chargerPlace.text = listOfNotNull(place, arrival, working).joinToString("\n")
+        binding.chargerPlace.text = listOfNotNull(place, arrival, working, fallbackLine(charger)).joinToString("\n")
 
         // Open Charge Map's terms require the data provider's own attribution, visible to the
         // driver: half the dataset is imported and is not OCM's to license. Every leg's charger
         // is on the screen, so every leg's provider is named.
         val provider = chargers.filterNotNull()
+            .flatMap { listOfNotNull(it, it.fallback) }
             .mapNotNull { it.charger.operator ?: it.charger.dataProvider }
             .distinct()
             .joinToString(", ")

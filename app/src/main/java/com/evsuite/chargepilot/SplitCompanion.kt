@@ -11,6 +11,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.ColorRes
 import com.evsuite.chargepilot.databinding.ActivityNavSplitBinding
+import com.evsuite.chargepilot.route.RouteGeometry
+import com.evsuite.chargepilot.route.OrsGeocode
+import com.evsuite.chargepilot.route.DestinationFavorites
 import com.evsuite.hardware.telemetry.EcoBand
 import com.evsuite.hardware.telemetry.EnergySnapshot
 import com.evsuite.hardware.telemetry.EnergyTripSession
@@ -61,6 +64,12 @@ internal class SplitCompanion(
     private val consumption by lazy { RecentConsumption(context) }
     private val roadAhead by lazy { RoadAhead(context) }
     private var estimate: RoadAhead.Estimate? = null
+    private val homeGuess = HomeGuess()
+
+    /** Whether home is assumed at the end; null when the plan knows, or no home is marked. */
+    private var guessedHome: Boolean? = null
+    private var stopReservePercent = VehicleSettings.DEFAULT_STOP_RESERVE_PERCENT
+    private var reservePercent = VehicleSettings.DEFAULT_STOP_RESERVE_PERCENT
     private var historyRevision: Int? = null
     private val harsh = HarshPulse()
 
@@ -117,9 +126,19 @@ internal class SplitCompanion(
                 // To a waypoint, the minutes and the charge are not the destination's.
                 runCatching { roadAhead.estimate(value, it, guidance.takeUnless { toStop || shaped }) }.getOrNull()
             }
+            val settings = VehicleSettings.read(context)
+            val home = if (preview || routeKm != null || left == null) null else DestinationFavorites.home(context)
+            val guess = if (preview) true else home?.let { homeGuess.update(left ?: 0.0, straightKm(value, it)) }
             onUi {
                 remainingKm = left
                 estimate = ahead
+                guessedHome = guess
+                reservePercent = when {
+                    // Guidance alone does not say whether a charger waits at the end.
+                    routeKm == null -> if (guess == true) settings.homeReservePercent else settings.stopReservePercent
+                    else -> settings.arrivingAt(extras.getBooleanExtra(EXTRA_HOME, false)).reservePercent
+                }
+                stopReservePercent = settings.stopReservePercent
                 toStopKm = if (toStop) stopKmLeft(shaped, km, stopKm, driven) else null
                 binding.splitDestination.visibility = if (left == null) View.VISIBLE else View.GONE
                 binding.splitRoute.visibility = if (left == null) View.GONE else View.VISIBLE
@@ -147,6 +166,12 @@ internal class SplitCompanion(
                 renderReach(recorder()?.latest?.let(::seen))
             }
         }
+    }
+
+    private fun straightKm(value: EnergySnapshot, home: OrsGeocode.Place): Double? {
+        val lat = value.latE2 ?: return null
+        val lon = value.lonE2 ?: return null
+        return RouteGeometry.distanceKm(lon / 100.0, lat / 100.0, home.longitude, home.latitude)
     }
 
     /** The clock time the car's minutes left come to, in the head unit's own 12/24 h format. */
@@ -190,16 +215,21 @@ internal class SplitCompanion(
             binding.splitMargin.visibility = View.GONE
             return
         }
-        val short = arrival < 0.0
+        // A planned stop ends this leg: what matters is the charge left there, not past it.
+        val stopKm = toStopKm?.takeIf { it < km - SAME_PLACE_KM }
+        val atEnd = if (stopKm == null) arrival else soc - (soc - arrival) / km * stopKm
+        val short = atEnd < 0.0
+        val color = reachColor(atEnd, if (stopKm == null) reservePercent else stopReservePercent)
         binding.splitReach.show(
             listOf(
-                BarGaugeView.Span(0f, (1.0 - arrival / soc).toFloat(), if (short) R.color.ev_error else R.color.ev_accent),
+                BarGaugeView.Span(0f, (1.0 - atEnd / soc).toFloat(), color),
             ),
         )
         binding.splitMargin.visibility = View.VISIBLE
-        val percent = String.format(Locale.getDefault(), "%.0f", arrival)
-        binding.splitMargin.text = when {
+        val percent = String.format(Locale.getDefault(), "%.0f", atEnd)
+        val line = when {
             short -> context.getString(R.string.nav_split_margin_short)
+            stopKm != null -> context.getString(R.string.nav_split_margin_stop, percent)
             road?.source == RoadAhead.Source.KNOWN_ROAD -> context.getString(R.string.nav_split_margin_known, percent)
             road?.source == RoadAhead.Source.PHONE -> context.getString(R.string.nav_split_margin_phone, percent)
             else -> context.getString(
@@ -208,6 +238,21 @@ internal class SplitCompanion(
                     ?: context.getString(R.string.value_unavailable),
                 percent,
             )
+        }
+        val guess = guessedHome
+        binding.splitMargin.text = if (guess == null) line else line + " \u00b7 " +
+            context.getString(if (guess) R.string.nav_split_end_home else R.string.nav_split_end_charger)
+        // The whole block, not the one line: a target the driver can hit.
+        val block = binding.splitMargin.parent as View
+        if (guess == null) {
+            block.setOnClickListener(null)
+            block.isClickable = false
+        } else {
+            block.setOnClickListener {
+                homeGuess.say(!guess)
+                guidanceReadAtMs = 0L
+                recorder()?.latest?.let(::render)
+            }
         }
     }
 
@@ -352,6 +397,16 @@ internal class SplitCompanion(
             score >= ECO_GOOD_FROM -> R.color.ev_ok
             else -> R.color.ev_accent
         }
+        /** Under this, the car's figure is to the destination, the stop being behind. */
+        private const val SAME_PLACE_KM = 2.0
+
+        /** Red when the car does not get there, orange when it gets there under the reserve. */
+        @ColorRes
+        internal fun reachColor(arrivalPercent: Double, reservePercent: Double): Int = when {
+            arrivalPercent < 0.0 -> R.color.ev_error
+            arrivalPercent < reservePercent -> R.color.ev_warn
+            else -> R.color.ev_accent
+        }
         private const val SPACING_DP = 8f
         private const val ROAD_BAR_DP = 8f
         private const val TRACE_REFRESH_MS = 10_000L
@@ -380,6 +435,7 @@ internal class SplitCompanion(
         private const val EXTRA_ROUTE_KM = "split.route_km"
         private const val EXTRA_SHAPED = "split.shaped"
         private const val EXTRA_STOP_KM = "split.stop_km"
+        private const val EXTRA_HOME = "split.home"
 
         /**
          * Kilometres left to the destination.
@@ -417,8 +473,10 @@ internal class SplitCompanion(
             routeKm: Double?,
             shaped: Boolean = false,
             stopKm: Double? = null,
+            home: Boolean = false,
         ): Intent =
             Intent()
+                .putExtra(EXTRA_HOME, home)
                 .putExtra(EXTRA_TO_STOP, toStop)
                 .putExtra(EXTRA_SHAPED, shaped)
                 .putExtra(EXTRA_STOP_KM, stopKm ?: Double.NaN)

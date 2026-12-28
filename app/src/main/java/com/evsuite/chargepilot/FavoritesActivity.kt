@@ -16,7 +16,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * The saved destinations, managed (owner request 2026-11-29): rename, the driver's own order,
- * remove with a confirmation, and the car's current position saved under a typed name.
+ * remove with a confirmation, the one that is home, and the car's current position saved under a typed name.
  *
  * Choosing a destination stays on [DestinationActivity]; this screen only edits the list, which
  * still travels on the USB stick inside [SettingsTransfer]'s one file.
@@ -36,19 +36,30 @@ class FavoritesActivity : AppCompatActivity() {
 
     private fun render() {
         val saved = DestinationFavorites.all(this)
+        val home = DestinationFavorites.home(this)?.label
         binding.favoritesList.removeAllViews()
         saved.forEachIndexed { index, place ->
-            binding.favoritesList.addView(row(binding.favoritesList, place, index, saved.size))
+            binding.favoritesList.addView(row(binding.favoritesList, place, index, saved.size, place.label == home))
         }
         if (saved.isEmpty()) announce(getString(R.string.charge_stop_favorites_empty))
     }
 
-    private fun row(parent: ViewGroup, place: OrsGeocode.Place, index: Int, count: Int) =
+    private fun row(parent: ViewGroup, place: OrsGeocode.Place, index: Int, count: Int, home: Boolean) =
         layoutInflater.inflate(R.layout.row_favorite, parent, false).apply {
             findViewById<MaterialButton>(R.id.favoriteRename).apply {
-                text = place.label
+                text = if (home) getString(R.string.favorites_home_named, place.label) else place.label
                 contentDescription = getString(R.string.favorites_rename_named, place.label)
                 setOnClickListener { rename(place) }
+            }
+            findViewById<MaterialButton>(R.id.favoriteHome).apply {
+                contentDescription = getString(
+                    if (home) R.string.favorites_home_clear else R.string.favorites_home_set, place.label,
+                )
+                setOnClickListener {
+                    DestinationFavorites.setHome(this@FavoritesActivity, if (home) null else place.label)
+                    announce(getString(if (home) R.string.favorites_home_cleared else R.string.favorites_home_saved))
+                    render()
+                }
             }
             findViewById<MaterialButton>(R.id.favoriteUp).apply {
                 isEnabled = index > 0

@@ -67,6 +67,8 @@ object SettingsTransfer {
     data class Settings(
         val routing: RoutingConfig = RoutingConfig(),
         val vehicle: VehicleSettings.Values? = null,
+        /** Label of the destination marked as home, null when the file marked none. */
+        val home: String? = null,
     ) {
         /** Nothing usable in it — an empty file, or a file that was never a settings file. */
         fun isEmpty(): Boolean = routing.isEmpty() && vehicle == null
@@ -82,6 +84,7 @@ object SettingsTransfer {
         routing = RoutingCredentials.snapshot(context)
             .copy(favorites = DestinationFavorites.all(context)),
         vehicle = VehicleSettings.read(context).takeIf { !it.isDefault },
+        home = DestinationFavorites.home(context)?.label,
     )
 
     /**
@@ -93,7 +96,9 @@ object SettingsTransfer {
     fun apply(context: Context, settings: Settings): Int {
         RoutingCredentials.apply(context, settings.routing)
         settings.vehicle?.let { VehicleSettings.write(context, it) }
-        return settings.routing.favorites.count { DestinationFavorites.save(context, it) }
+        val saved = settings.routing.favorites.count { DestinationFavorites.save(context, it) }
+        settings.home?.let { DestinationFavorites.setHome(context, it) }
+        return saved
     }
 
     /**
@@ -167,6 +172,8 @@ object SettingsTransfer {
             vehicle.addProperty(HEALTH, values.stateOfHealthPercent)
             vehicle.addProperty(MIN_POWER, values.minChargerPowerKw)
             vehicle.addProperty(RESERVE, values.reservePercent)
+            vehicle.addProperty(HOME_RESERVE, values.homeReservePercent)
+            vehicle.addProperty(STOP_RESERVE, values.stopReservePercent)
             vehicle.addProperty(DEPARTURE, values.departurePercent)
             vehicle.addProperty(REFERENCE, values.referenceConsumptionKwhPer100Km)
             root.add("vehicle", vehicle)
@@ -178,6 +185,7 @@ object SettingsTransfer {
                 entry.addProperty("label", place.label)
                 entry.addProperty("longitude", place.longitude)
                 entry.addProperty("latitude", place.latitude)
+                if (place.label == settings.home) entry.addProperty(HOME, true)
                 destinations.add(entry)
             }
             root.add("destinations", destinations)
@@ -195,14 +203,16 @@ object SettingsTransfer {
         if (root.string("format") != FORMAT) return Settings()
         val routing = root.get("routing")?.asJsonObjectOrNull()
         val vehicle = root.get("vehicle")?.asJsonObjectOrNull()
+        val favorites = destinations(root.get("destinations"))
         return Settings(
+            home = home(root.get("destinations"))?.takeIf { label -> favorites.any { it.label == label } },
             routing = RoutingConfig(
                 apiKey = routing?.string(ORS_API_KEY),
                 baseUrl = routing?.string(ORS_BASE_URL)?.let { RoutingConfig.validBaseUrl(it) },
                 chargerApiKey = routing?.string(OCM_API_KEY),
                 chargerBaseUrl = routing?.string(OCM_BASE_URL)
                     ?.let { RoutingConfig.validBaseUrl(it) },
-                favorites = destinations(root.get("destinations")),
+                favorites = favorites,
             ),
             vehicle = vehicle?.let {
                 VehicleSettings.sanitized(
@@ -219,11 +229,21 @@ object SettingsTransfer {
                             ?: VehicleSettings.DEFAULT_DEPARTURE_PERCENT,
                         referenceConsumptionKwhPer100Km = it.number(REFERENCE)
                             ?: VehicleSettings.DEFAULT_REFERENCE_CONSUMPTION,
+                        // Out of range on purpose: sanitized() derives them from the reserve.
+                        homeReservePercent = it.number(HOME_RESERVE) ?: Double.NaN,
+                        stopReservePercent = it.number(STOP_RESERVE) ?: Double.NaN,
                     )
                 )
             },
         )
     }
+
+    private fun home(element: JsonElement?): String? = (element as? JsonArray)
+        ?.firstNotNullOfOrNull { entry ->
+            entry.asJsonObjectOrNull()
+                ?.takeIf { runCatching { it.get(HOME)?.asBoolean }.getOrNull() == true }
+                ?.string("label")
+        }
 
     /** The cap the list holds to, applied to the file so a huge one is truncated, not refused. */
     private fun destinations(element: JsonElement?): List<OrsGeocode.Place> {
@@ -253,6 +273,9 @@ object SettingsTransfer {
     private const val HEALTH = "state_of_health_percent"
     private const val MIN_POWER = "min_charger_power_kw"
     private const val RESERVE = "reserve_percent"
+    private const val HOME_RESERVE = "home_reserve_percent"
+    private const val STOP_RESERVE = "stop_reserve_percent"
+    private const val HOME = "home"
     private const val DEPARTURE = "departure_percent"
     private const val REFERENCE = "reference_consumption_kwh_per_100km"
 }

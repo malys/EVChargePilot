@@ -245,6 +245,8 @@ class SettingsActivity : PrimaryNavigationActivity() {
             binding.reserveInput.text?.toString().orEmpty(),
             binding.departureInput.text?.toString().orEmpty(),
             binding.referenceInput.text?.toString().orEmpty(),
+            binding.homeReserveInput.text?.toString().orEmpty(),
+            binding.stopReserveInput.text?.toString().orEmpty(),
         )
         if (parsed is VehicleSettings.Parsed.Refused) {
             announce(
@@ -357,6 +359,16 @@ class SettingsActivity : PrimaryNavigationActivity() {
             binding.reserveLayout, binding.reserveInput,
             values.reservePercent, VehicleSettings.DEFAULT_RESERVE_PERCENT,
             R.string.vehicle_helper_reserve,
+        )
+        set(
+            binding.homeReserveLayout, binding.homeReserveInput,
+            values.homeReservePercent, VehicleSettings.defaultHomeReserve(values.reservePercent),
+            R.string.vehicle_helper_home_reserve,
+        )
+        set(
+            binding.stopReserveLayout, binding.stopReserveInput,
+            values.stopReservePercent, VehicleSettings.defaultStopReserve(values.reservePercent),
+            R.string.vehicle_helper_stop_reserve,
         )
         set(
             binding.departureLayout, binding.departureInput,
@@ -494,6 +506,8 @@ class SettingsActivity : PrimaryNavigationActivity() {
         binding.healthLayout.isEnabled = parked
         binding.minPowerLayout.isEnabled = parked
         binding.reserveLayout.isEnabled = parked
+        binding.homeReserveLayout.isEnabled = parked
+        binding.stopReserveLayout.isEnabled = parked
         binding.departureLayout.isEnabled = parked
         binding.referenceLayout.isEnabled = parked
         binding.routingKeyLayout.isEnabled = parked

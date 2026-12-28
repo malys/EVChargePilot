@@ -286,10 +286,11 @@ ocm_base_url = https://api.openchargemap.io
 
 Open Charge Map publishes no numeric rate limit — it asks for reasonable use and bans at its
 own discretion — so the app imposes its own: 500 requests a day, 10 in any rolling minute, and
-one request per plan, after a driver action.
+up to two requests per planned stop, after a driver action.
 
-What leaves the car is a 40 km stretch of the road before the planned stop, as an encoded
-polyline, with a 5 km corridor. Not the origin, not the destination, not the route. The service
+What leaves the car is a 40 km stretch of the road before the planned stop, then the stretch just
+after it where a fallback charger may be, as encoded polylines, with a 5 km corridor. The second
+one ends at least 5 km before the destination. Not the origin, not the destination, not the route. The service
 learns a piece of road; it does not learn the journey.
 
 Charger records are shown with their data provider and the date the record was last confirmed,

@@ -25,12 +25,46 @@ import com.evsuite.hardware.telemetry.SocRate
  *
  * @param alongKm distance from the origin, which is also the leg the drift companion watches.
  * @param arrivalPercent charge on reaching it, or null when there is no rate to compute one.
+ * @param fallback the next charger further on the car still reaches if this one is out of order.
  */
 internal data class Found(
     val charger: OpenChargeMap.Charger,
     val alongKm: Double,
     val arrivalPercent: Double?,
-)
+    val fallback: Found? = null,
+) {
+    companion object {
+        /** Charge to reach the fallback with: the margin was there to be spent on it. */
+        const val FALLBACK_RESERVE_PERCENT = 5.0
+
+        /** Nearer than this it is the same service area, and may be out for the same reason. */
+        const val MIN_FALLBACK_KM = 5.0
+
+        /**
+         * The last charger up to [stopKm] that has another one after it up to [reachKm], or with
+         * no such pair the last one, alone.
+         */
+        fun choose(candidates: List<Found>, stopKm: Double, reachKm: Double): Found? {
+            val stops = candidates.filter { it.alongKm <= stopKm }.sortedByDescending { it.alongKm }
+            return stops.firstNotNullOfOrNull { stop ->
+                candidates.filter { it.alongKm >= stop.alongKm + MIN_FALLBACK_KM && it.alongKm <= reachKm }
+                    .minByOrNull { it.alongKm }
+                    ?.let { stop.copy(fallback = it) }
+            } ?: stops.firstOrNull()
+        }
+
+        /**
+         * How far a leg that ends at [stopKm] on [stopReservePercent] goes on, at the same worst
+         * rate, before only [FALLBACK_RESERVE_PERCENT] is left.
+         */
+        fun reachKm(startKm: Double, stopKm: Double, startPercent: Double, stopReservePercent: Double): Double {
+            val spent = startPercent - stopReservePercent
+            if (spent <= 0.0) return stopKm
+            return startKm + (stopKm - startKm) *
+                maxOf(1.0, (startPercent - FALLBACK_RESERVE_PERCENT) / spent)
+        }
+    }
+}
 
 /**
  * What the button would send, held between the render that offered it and the tap.

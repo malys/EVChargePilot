@@ -6,6 +6,16 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- **Three reserves instead of one (CP-102).** 5 % at home, 10 % at any other destination, 15 % at a
+  charging stop, each set in *Vehicle and reserve*. Home is the favourite marked with the house
+  button, and it travels in the settings file. A reserve already set is kept: the stop's is never
+  under it, home's never above it.
+- **A fallback for each charging stop.** The plan prefers a charger with another one at least 5 km
+  further that the car reaches with 5 % left, and names it. It says so when none is known. This
+  asks Open Charge Map up to twice per stop.
+- **Split screen: orange under the reserve**, and the charge left at the charging stop when the plan
+  has one. With phone guidance only, the destination is unknown: the line says *home?* or
+  *charger?*, and a tap corrects it.
 - **Arrival charge from roads already driven (CP-101).** A road driven before is recognised while
   driving and when planned, and its charge on arrival comes from what it cost, where it cost it,
   moved to today's temperature and to how this drive compares so far. The split screen says

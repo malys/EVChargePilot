@@ -289,7 +289,7 @@
     <string name="charge_stop_chain_stop">Parada %1$d · tras unos %2$s km (± %3$s km) · salida con %4$s %%</string>
     <string name="charge_stop_chain_arrival">Llegada con unos %1$s %%, %2$s %% por encima de la reserva</string>
     <string name="charge_stop_chain_refused">El último tramo: %1$s</string>
-    <string name="charge_stop_chain_searches">%1$d búsqueda(s) de cargadores, una por parada.</string>
+    <string name="charge_stop_chain_searches">Hasta %1$d búsqueda(s) de cargadores, dos por parada.</string>
     <string name="charge_stop_detail">%1$s\n%2$s km · %3$d min · subida %4$s m · bajada %5$s m\nGasto %6$s %% por km</string>
     <string name="charge_stop_grade">Subida y bajada: un %1$s %% de carga estimado, ± %2$s. Modelado a partir del perfil de la ruta, nunca medido.</string>
     <string name="charge_stop_known">Calculado con %1$d viaje(s) anterior(es) por esta ruta</string>
@@ -308,6 +308,10 @@
     <string name="vehicle_helper_min_power">Por debajo, una parada es una noche. Vacío = %1$s kW.</string>
     <string name="vehicle_hint_reserve">Reserva a la llegada (\u0025)</string>
     <string name="vehicle_helper_reserve">Carga que el plan se niega a gastar. Vacío = %1$s %%.</string>
+    <string name="vehicle_hint_home_reserve">Reserva en casa (\u0025)</string>
+    <string name="vehicle_helper_home_reserve">Carga restante cuando el viaje acaba en el favorito marcado como casa. Vacío = %1$s %%.</string>
+    <string name="vehicle_hint_stop_reserve">Reserva en un cargador (\u0025)</string>
+    <string name="vehicle_helper_stop_reserve">Para llegar al siguiente cargador si este no funciona. Vacío = %1$s %%.</string>
     <string name="vehicle_hint_departure">Carga al salir de una parada (\u0025)</string>
     <string name="vehicle_helper_departure">Hasta donde se carga de verdad, no una batería llena. Vacío = %1$s %%.</string>
     <string name="vehicle_status_default">Valores por defecto: el modelo MG4 Long Range, no este coche.</string>
@@ -352,6 +356,8 @@
     <string name="charge_stop_charger_none">No se encontró ningún cargador útil en ese tramo. Carga antes.</string>
     <string name="charge_stop_charger_absent">Añade una clave de Open Charge Map para saber dónde parar.</string>
     <string name="charge_stop_charger">%1$s · a %2$s km · %3$s kW · %4$s</string>
+    <string name="charge_stop_charger_fallback">Si no funciona: %1$s, %2$s km más adelante, con unos %3$s %%.</string>
+    <string name="charge_stop_charger_no_fallback">Ningún otro cargador conocido al alcance después de este.</string>
     <string name="route_choices_title">Caminos</string>
     <string name="route_choices_slower">A %1$d km/h en los tramos rápidos · %2$s km · +%3$s min</string>
     <string name="route_choices_stop">una parada de carga tras %1$s km, con unos %2$s %% al llegar</string>
@@ -673,6 +679,9 @@
     <string name="nav_split_margin_short">Autonomía menor que la distancia restante</string>
     <string name="nav_split_margin_known">≈ %1$s %% a la llegada · ruta conocida</string>
     <string name="nav_split_margin_phone">≈ %1$s %% a la llegada · MG4Link</string>
+    <string name="nav_split_margin_stop">≈ %1$s %% en el cargador</string>
+    <string name="nav_split_end_home">¿casa?</string>
+    <string name="nav_split_end_charger">¿cargador?</string>
     <string name="nav_split_trip">Viaje %1$s</string>
     <string name="nav_split_battery">Batería %1$s</string>
     <string name="nav_split_consumption_span">kWh/100 km · %1$.0f km</string>
@@ -726,6 +735,11 @@
     <string name="favorites_up">Subir</string>
     <string name="favorites_down">Bajar</string>
     <string name="favorites_remove">Eliminar</string>
+    <string name="favorites_home_named">%1$s · casa</string>
+    <string name="favorites_home_set">Marcar %1$s como casa</string>
+    <string name="favorites_home_clear">Dejar de marcar %1$s como casa</string>
+    <string name="favorites_home_saved">Casa guardada: el plan usa allí la reserva en casa.</string>
+    <string name="favorites_home_cleared">Ninguna casa marcada.</string>
     <string name="favorites_rename">Renombrar</string>
     <string name="favorites_rename_named">Renombrar %1$s</string>
     <string name="favorites_renamed">Renombrado.</string>

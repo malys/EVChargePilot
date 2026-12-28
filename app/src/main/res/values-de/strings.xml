@@ -289,7 +289,7 @@
     <string name="charge_stop_chain_stop">Stopp %1$d · nach etwa %2$s km (± %3$s km) · Abfahrt mit %4$s %%</string>
     <string name="charge_stop_chain_arrival">Ankunft mit etwa %1$s %%, %2$s %% über der Reserve</string>
     <string name="charge_stop_chain_refused">Letzter Abschnitt: %1$s</string>
-    <string name="charge_stop_chain_searches">%1$d Ladesäulen-Suche(n), eine pro Stopp.</string>
+    <string name="charge_stop_chain_searches">Bis zu %1$d Ladesäulen-Suche(n), zwei pro Stopp.</string>
     <string name="charge_stop_detail">%1$s\n%2$s km · %3$d min · Anstieg %4$s m · Gefälle %5$s m\nVerbrauch %6$s %% pro km</string>
     <string name="charge_stop_grade">Anstieg und Gefälle: geschätzt %1$s %% Ladung, ± %2$s. Aus dem Höhenprofil der Route modelliert, nie gemessen.</string>
     <string name="charge_stop_known">Berechnet aus %1$d früheren Fahrt(en) auf dieser Strecke</string>
@@ -308,6 +308,10 @@
     <string name="vehicle_helper_min_power">Darunter ist ein Stopp eine Übernachtung. Leer = %1$s kW.</string>
     <string name="vehicle_hint_reserve">Reserve bei Ankunft (\u0025)</string>
     <string name="vehicle_helper_reserve">Ladung, die der Plan nicht ausgibt. Leer = %1$s %%.</string>
+    <string name="vehicle_hint_home_reserve">Reserve zu Hause (\u0025)</string>
+    <string name="vehicle_helper_home_reserve">Restladung, wenn die Fahrt am als Zuhause markierten Favoriten endet. Leer = %1$s %%.</string>
+    <string name="vehicle_hint_stop_reserve">Reserve an einer Ladesäule (\u0025)</string>
+    <string name="vehicle_helper_stop_reserve">Um die nächste Ladesäule zu erreichen, falls diese defekt ist. Leer = %1$s %%.</string>
     <string name="vehicle_hint_departure">Ladestand bei Abfahrt vom Stopp (\u0025)</string>
     <string name="vehicle_helper_departure">Worauf man tatsächlich lädt, nicht eine volle Batterie. Leer = %1$s %%.</string>
     <string name="vehicle_status_default">Standardwerte: das Modell MG4 Long Range, nicht dieses Auto.</string>
@@ -352,6 +356,8 @@
     <string name="charge_stop_charger_none">Auf diesem Streckenabschnitt keine brauchbare Ladesäule gefunden. Vorher laden.</string>
     <string name="charge_stop_charger_absent">Füge einen Open-Charge-Map-Schlüssel hinzu, um zu erfahren, wo du halten kannst.</string>
     <string name="charge_stop_charger">%1$s · nach %2$s km · %3$s kW · %4$s</string>
+    <string name="charge_stop_charger_fallback">Falls sie defekt ist: %1$s, %2$s km weiter, noch etwa %3$s %%.</string>
+    <string name="charge_stop_charger_no_fallback">Danach keine weitere bekannte Ladesäule in Reichweite.</string>
     <string name="route_choices_title">Wege dorthin</string>
     <string name="route_choices_slower">Mit %1$d km/h auf den schnellen Abschnitten · %2$s km · +%3$s min</string>
     <string name="route_choices_stop">ein Ladestopp nach %1$s km, dort noch etwa %2$s %%</string>
@@ -670,6 +676,9 @@
     <string name="nav_split_margin_short">Reichweite kürzer als die verbleibende Strecke</string>
     <string name="nav_split_margin_known">≈ %1$s %% bei Ankunft · bekannte Strecke</string>
     <string name="nav_split_margin_phone">≈ %1$s %% bei Ankunft · MG4Link</string>
+    <string name="nav_split_margin_stop">≈ %1$s %% an der Ladesäule</string>
+    <string name="nav_split_end_home">Zuhause?</string>
+    <string name="nav_split_end_charger">Ladesäule?</string>
     <string name="nav_split_trip">Fahrt %1$s</string>
     <string name="nav_split_battery">Batterie %1$s</string>
     <string name="nav_split_consumption_span">kWh/100 km · %1$.0f km</string>
@@ -722,6 +731,11 @@
     <string name="favorites_up">Nach oben</string>
     <string name="favorites_down">Nach unten</string>
     <string name="favorites_remove">Entfernen</string>
+    <string name="favorites_home_named">%1$s · Zuhause</string>
+    <string name="favorites_home_set">%1$s als Zuhause markieren</string>
+    <string name="favorites_home_clear">%1$s nicht mehr als Zuhause markieren</string>
+    <string name="favorites_home_saved">Zuhause gespeichert: Der Plan nutzt dort die Reserve zu Hause.</string>
+    <string name="favorites_home_cleared">Kein Zuhause markiert.</string>
     <string name="favorites_rename">Umbenennen</string>
     <string name="favorites_rename_named">%1$s umbenennen</string>
     <string name="favorites_renamed">Umbenannt.</string>

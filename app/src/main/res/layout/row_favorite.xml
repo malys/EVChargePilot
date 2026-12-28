@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One saved place and what can be done to it: its name (tap to rename), up, down, remove.
+<!-- One saved place and what can be done to it: its name (tap to rename), home, up, down, remove.
      Every target is a whole touch target; nothing hides behind a long-press. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -19,6 +19,14 @@
         android:maxLines="1"
         android:paddingStart="@dimen/spacing_lg"
         android:paddingEnd="@dimen/spacing_lg" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/favoriteHome"
+        style="@style/Widget.EV.Button.Outlined"
+        android:layout_width="@dimen/touch_target"
+        android:layout_height="@dimen/touch_target"
+        android:layout_marginStart="@dimen/spacing_sm"
+        android:text="@string/favorites_home_symbol" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/favoriteUp"
