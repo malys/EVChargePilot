@@ -28,4 +28,12 @@ class PhysicsConsumptionTest {
         // The driver's fit, inside its envelope, wins over both.
         assertEquals(0.25, checkNotNull(PhysicsConsumption.routeRate(town, 25.0, 19.0, 61.0)).percentPerKm, 1e-9)
     }
+
+    @Test
+    fun `a headwind and a wet road cost, a tailwind gives back`() {
+        fun cost(head: Double, wet: Boolean = false) =
+            checkNotNull(PhysicsConsumption.kwhPer100Km(Mg4Variant.LONG_RANGE_64, 110.0, 15.0, head, 0.0, wet))
+        assertTrue(cost(-18.0) < cost(0.0) && cost(0.0) < cost(18.0))
+        assertTrue(cost(0.0, wet = true) / cost(0.0) in 1.01..1.08)
+    }
 }

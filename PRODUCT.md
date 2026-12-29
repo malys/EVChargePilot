@@ -45,7 +45,8 @@ controls are parked-only. On-vehicle validation remains required for every firmw
   2026-09-04 (CP-043). What leaves the car is a route request — origin, destination, road
   profile — to a host the driver configures, while a route is being computed on a screen the
   driver opened, plus a charger request carrying a 40 km stretch of that road around the
-  planned stop — a window, never the route. Trip history, evidence, diagnostics, charge, range
+  planned stop — a window, never the route. With the weather switched on (off by default, CP-103),
+  up to ten places along the road, rounded to about 10 km, go to Open-Meteo. Trip history, evidence, diagnostics, charge, range
   and speed never leave the car by any path the app controls. No API key ships inside the
   package. Location is optional
   at runtime: refused, the app keeps working from the head unit's own guidance.

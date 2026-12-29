@@ -160,4 +160,13 @@ class RoutingTransportTest {
         assertEquals("?text=Mont%C3%A9limar", query)
         assertFalse(query.contains("é"))
     }
+
+    @Test
+    fun `a service that names no header needs no key, and one that does still needs it`() {
+        val keyless = RoutingCredentials.Values("", deadEnd, header = "")
+        assertEquals(RoutingTransport.Reason.TRANSPORT, refusal(transport.get(keyless, "/x", emptyMap())).reason)
+        assertEquals("", OpenMeteo.SERVICE.header)
+        val forgotten = RoutingCredentials.Values("", deadEnd)
+        assertEquals(RoutingTransport.Reason.NOT_CONFIGURED, refusal(transport.get(forgotten, "/x", emptyMap())).reason)
+    }
 }

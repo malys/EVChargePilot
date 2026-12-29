@@ -374,7 +374,14 @@
     <string name="route_choices_delta_fastest">am schnellsten</string>
     <string name="route_choices_thriftiest">%1$s · geringster Ladungsverbrauch</string>
     <string name="route_choices_versus">%1$s km gegenüber der berechneten Route, geschätzt %2$s bis %3$s %% Ladung</string>
-    <string name="route_choices_second_not_offered">Über 100 km bietet der Routing-Dienst keine zweite Route an.</string>
+    <string name="route_choices_second_not_offered">Über 100 km bietet der Routing-Dienst keine zweite Route an, und keine mautfreie kam zurück.</string>
+    <string name="route_choices_no_toll">Keine mautfreie Zeile: Die berechnete Route vermeidet Maut bereits.</string>
+    <string name="route_choices_name_no_toll">Ohne Maut</string>
+    <string name="route_choices_with_charging">etwa %1$s min mit Laden, davon %2$s min für die Stopps</string>
+    <string name="charge_stop_weather">Wetter auf der Strecke: %1$s bis %2$s °C, Wind und Regen %3$s %% beim Verbrauch. Vorhersage von Open-Meteo.com</string>
+    <string name="charge_stop_weather_absent">Keine brauchbare Vorhersage für diese Strecke: mit der Temperatur hier geplant, ohne Wind und Regen.</string>
+    <string name="route_settings_weather">Wetter entlang der geplanten Route</string>
+    <string name="route_settings_weather_note">Fragt Open-Meteo.com nach Temperatur, Wind und Regen. Sendet höchstens zehn Orte der Strecke, Start und Ziel inbegriffen, auf etwa 10 km gerundet. Sonst nichts.</string>
     <string name="route_choices_estimated">Jeder Wert hier ist aus deinen aufgezeichneten Fahrten geschätzt, nie gemessen.</string>
     <string name="route_choices_action">%1$s</string>
     <string name="route_choices_action_chosen">Gewählt: %1$s</string>

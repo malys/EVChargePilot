@@ -7,6 +7,13 @@ declares the car permissions needed to read speed, energy, exterior environment,
 vendor-extension data, plus network and location for route planning (CP-043). It has no
 overlay, no installer, no boot receiver and no vehicle-setting write path.
 
+### Weather along the road (CP-103)
+
+Off by default. When switched on, one request per plan goes to a fixed host, `api.open-meteo.com`,
+through the same transport as the routing service: `https`, host checked on every redirect hop. It
+carries up to ten places along the road, both ends included, rounded to 0.1 degree, and a number of
+hours. No key, charge, speed or identifier. No permission is added.
+
 ### The map companion (CP-094)
 
 The manifest declares `INTERNAL_SYSTEM_WINDOW`. The permission is signature-level, so only the

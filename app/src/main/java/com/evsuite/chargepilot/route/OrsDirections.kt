@@ -109,12 +109,14 @@ object OrsDirections {
      * @param avoidMotorways CP-057's third row. A road the driver would not otherwise take is
      *   worth one request only when the motorway plan needs a charging stop and this one might
      *   not — an hour of departmental roads to arrive with the same charge is not a choice.
+     * @param avoidTolls the other road of a trip too long for ORS to offer alternatives (CP-103).
      */
     fun requestBody(
         origin: Point,
         destination: Point,
         alternatives: Int = 0,
         avoidMotorways: Boolean = false,
+        avoidTolls: Boolean = false,
     ): String {
         val coordinates = JsonArray().apply {
             add(JsonArray().apply { add(origin.longitude); add(origin.latitude) })
@@ -128,9 +130,12 @@ object OrsDirections {
             addProperty("instructions", true)
             addProperty("units", "km")
         }
-        if (avoidMotorways) {
+        if (avoidMotorways || avoidTolls) {
             body.add("options", JsonObject().apply {
-                add("avoid_features", JsonArray().apply { add("highways") })
+                add("avoid_features", JsonArray().apply {
+                    if (avoidMotorways) add("highways")
+                    if (avoidTolls) add("tollways")
+                })
             })
         }
         if (alternatives > 1) {

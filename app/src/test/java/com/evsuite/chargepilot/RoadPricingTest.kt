@@ -1,6 +1,7 @@
 package com.evsuite.chargepilot
 
 import com.evsuite.chargepilot.route.OrsDirections
+import com.evsuite.chargepilot.route.RouteWeather
 import com.evsuite.hardware.telemetry.BatteryCapacityConfig
 import com.evsuite.hardware.telemetry.ChargeStopPlan
 import com.evsuite.hardware.telemetry.KnownRoute
@@ -65,5 +66,48 @@ class RoadPricingTest {
     @Test
     fun `no rate and no known road is no curve`() {
         assertNull(price(rate = null).curve)
+    }
+
+    /** The road runs due north: wind from the north is against it. */
+    private fun air(windKmh: Double, from: Double, tempC: Double = 15.0, places: List<Double> = listOf(43.0, 43.6, 44.2, 44.8)) =
+        RouteWeather(places.map { lat ->
+            RouteWeather.Station(3.0, lat, (0..5).map { RouteWeather.Hour(it * 3_600_000L, tempC, windKmh, from, 0.0) })
+        })
+
+    private fun effect(weather: RouteWeather) =
+        RoadPricing.weather(route, 15.0, Mg4Variant.LONG_RANGE_64, weather, 0L)
+
+    @Test
+    fun `wind costs by the way the road goes`() {
+        assertEquals(1.0, checkNotNull(effect(air(0.0, 0.0))).windAndRain, 1e-9)
+        val against = checkNotNull(effect(air(30.0, 0.0))).windAndRain
+        val across = checkNotNull(effect(air(30.0, 90.0))).windAndRain
+        val behind = checkNotNull(effect(air(30.0, 180.0))).windAndRain
+        assertTrue("$against $across $behind", against > 1.10 && across in 1.0..1.05 && behind < 0.95)
+    }
+
+    @Test
+    fun `cold on the way is priced though it is mild here`() {
+        val mild = checkNotNull(effect(air(0.0, 0.0)))
+        val cold = checkNotNull(effect(air(0.0, 0.0, tempC = -5.0)))
+        assertEquals(-5.0, cold.meanTempC, 1e-9)
+        assertTrue(cold.kwhPer100Km > mild.kwhPer100Km * 1.1)
+    }
+
+    @Test
+    fun `a forecast for part of the road is none`() {
+        assertNull(effect(air(30.0, 0.0, places = listOf(43.0))))
+    }
+
+    @Test
+    fun `a known road pays for a headwind and is not promised a tailwind`() {
+        val driven = (0..100).map { RoutePoint(it * 2.0, it * 0.7, 90.0, 4300 + (it * 2 * 100 / 111.195).toInt(), 300) }
+        fun total(weather: RouteWeather?) = checkNotNull(
+            RoadPricing.price(
+                route, rate, 15.0, Mg4Variant.LONG_RANGE_64, pack, listOf(KnownRoute(1L, 2L, 15.0, driven)), 0.0, weather,
+            ).curve,
+        ).totalPercent
+        assertTrue(total(air(30.0, 0.0)) > total(null) * 1.05)
+        assertEquals(total(null), total(air(30.0, 180.0)), 1e-6)
     }
 }

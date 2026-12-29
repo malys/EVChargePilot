@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - The key travels in a header — `Authorization`, or whatever header the service names. A key
  *   in a query string reaches access logs, `Referer` headers and the next redirect, so no
  *   service gets one that way however it documents itself.
+ * - A service without a key ([OpenMeteo]) names no header, and is held to every other rule here.
  * - Bounded: timeouts, a response cap, and a refusal to read past it. A head unit stuck on a
  *   socket is a head unit that stopped showing speed.
  * - Single flight. A second request while one is in flight is dropped, not queued: the driver
@@ -92,7 +93,8 @@ class RoutingTransport(private val quota: RoutingQuota = RoutingQuota()) {
         body: String?,
         nowMs: Long,
     ): Result {
-        if (credentials == null || credentials.apiKey.isBlank()) {
+        // A service that names no header takes no key; one that names a header is never asked without.
+        if (credentials == null || (credentials.apiKey.isBlank() && credentials.header.isNotEmpty())) {
             return Result.Refused(Reason.NOT_CONFIGURED)
         }
         val allowedHost = runCatching { URI(credentials.baseUrl).host }.getOrNull()
@@ -134,7 +136,7 @@ class RoutingTransport(private val quota: RoutingQuota = RoutingQuota()) {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
-            connection.setRequestProperty(header, apiKey)
+            if (header.isNotEmpty()) connection.setRequestProperty(header, apiKey)
             connection.setRequestProperty("Accept", "application/geo+json, application/json")
             // Open Charge Map asks callers to identify their app. The same string for every
             // install: it names the software and nothing about the car or the driver.

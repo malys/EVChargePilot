@@ -4,6 +4,25 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+### Added
+
+- **Weather along the planned road (CP-103), off by default.** *Settings → Weather along the
+  planned road* asks Open-Meteo for the temperature, wind and rain where and when the car will be
+  there. Headwind, crosswind and tailwind follow the direction of the road. It sends up to ten
+  places along the road, start and destination included, rounded to about 10 km, and nothing else.
+  Without a usable forecast the plan is made as before and says so.
+- **Charging time in the comparison.** Each road shows its time with charging, from the driver's
+  own DC charges, or the MG4's published curve until there are some. *Fastest* counts the stops.
+- **A toll-free road past 100 km**, where the routing service offers no second road. It costs one
+  more route request.
+
+### Changed
+
+- **Charging stops fall where the charge runs out on this road.** The plan used one average rate:
+  a climb near the end brought the first stop forward, one at the start left it too far. A col the
+  charge cannot climb now needs a stop even when the descent would pay it back. The charge at a
+  charger, and the reach to its fallback, count the climb too.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

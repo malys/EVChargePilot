@@ -397,7 +397,14 @@ Spending %6$s %% per km</string>
     <string name="route_choices_delta_fastest">fastest</string>
     <string name="route_choices_thriftiest">%1$s · least charge used</string>
     <string name="route_choices_versus">%1$s km against the routed road, an estimated %2$s to %3$s %% of charge</string>
-    <string name="route_choices_second_not_offered">Past 100 km the routing service offers no second road.</string>
+    <string name="route_choices_second_not_offered">Past 100 km the routing service offers no second road, and no toll-free one came back.</string>
+    <string name="route_choices_no_toll">No toll-free row: the routed road avoids tolls already.</string>
+    <string name="route_choices_name_no_toll">No toll</string>
+    <string name="route_choices_with_charging">about %1$s min with charging, of which %2$s min for the stops</string>
+    <string name="charge_stop_weather">Weather along the road: %1$s to %2$s °C, wind and rain %3$s %% on consumption. Forecast by Open-Meteo.com</string>
+    <string name="charge_stop_weather_absent">No usable forecast for this road: planned on the temperature here, without wind or rain.</string>
+    <string name="route_settings_weather">Weather along the planned road</string>
+    <string name="route_settings_weather_note">Asks Open-Meteo.com for temperature, wind and rain. Sends up to ten places along the road, start and destination included, rounded to about 10 km. Nothing else.</string>
     <string name="route_choices_estimated">Every figure here is estimated from your recorded trips, never measured.</string>
     <string name="route_choices_action">%1$s</string>
     <string name="route_choices_action_chosen">Chosen: %1$s</string>

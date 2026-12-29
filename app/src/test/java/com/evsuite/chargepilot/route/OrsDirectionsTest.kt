@@ -1,6 +1,7 @@
 package com.evsuite.chargepilot.route
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -215,5 +216,13 @@ class OrsDirectionsTest {
         // One road is the point of this request; alternatives to it would be a fourth row
         // nobody asked for, on the driver's quota.
         assertTrue(!body.contains("alternative"))
+    }
+
+    @Test
+    fun `a toll-free road is asked for by name, and only then`() {
+        val from = OrsDirections.Point(1.0, 43.0, null)
+        val to = OrsDirections.Point(2.0, 48.0, null)
+        assertTrue(OrsDirections.requestBody(from, to, avoidTolls = true).contains("\"avoid_features\":[\"tollways\"]"))
+        assertFalse(OrsDirections.requestBody(from, to).contains("avoid_features"))
     }
 }

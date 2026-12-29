@@ -1,6 +1,7 @@
 package com.evsuite.chargepilot
 
 import com.evsuite.hardware.telemetry.SocRate
+import kotlin.math.hypot
 import kotlin.math.max
 
 /**
@@ -45,14 +46,33 @@ internal object PhysicsConsumption {
         return w0 + (w1 - w0) * (t - t0) / (t1 - t0)
     }
 
-    /** Battery kWh per 100 km at a steady [speedKmh]; null below a walking pace. */
-    fun kwhPer100Km(variant: Mg4Variant, speedKmh: Double, tempC: Double): Double? {
+    /** Wind at the car's height for one forecast at 10 m: open country, logarithmic profile. */
+    const val WIND_AT_CAR = 0.6
+
+    /** Rolling on a wet road against a dry one. Assumed, not measured on this car. */
+    private const val WET_ROLLING = 1.10
+
+    /**
+     * Battery kWh per 100 km at a steady [speedKmh]; null below a walking pace.
+     *
+     * @param headwindKmh wind at the car against its direction, negative from behind.
+     * @param crosswindKmh the same across it: the air the car meets is the sum of the two.
+     */
+    fun kwhPer100Km(
+        variant: Mg4Variant,
+        speedKmh: Double,
+        tempC: Double,
+        headwindKmh: Double = 0.0,
+        crosswindKmh: Double = 0.0,
+        wet: Boolean = false,
+    ): Double? {
         if (!speedKmh.isFinite() || speedKmh < 5.0 || !tempC.isFinite()) return null
-        val v = speedKmh / 3.6
-        val rolling = (kerbKg(variant) + DRIVER_KG) * G * ROLLING / coldFactor(tempC)
-        val air = AIR_C_20 * airDensity(tempC) * v * v
+        val met = (speedKmh + headwindKmh) / 3.6
+        val dry = (kerbKg(variant) + DRIVER_KG) * G * ROLLING / coldFactor(tempC)
+        val rolling = if (wet) dry * WET_ROLLING else dry
+        val air = AIR_C_20 * airDensity(tempC) * hypot(met, crosswindKmh / 3.6) * met
         // N over 100 km is J/100 km; 3.6e6 J per kWh.
-        val wheels = (rolling + air) * 100_000.0 / 3_600_000.0
+        val wheels = (rolling + air).coerceAtLeast(0.0) * 100_000.0 / 3_600_000.0
         val auxKwh = auxW(tempC) / 1000.0 * (100.0 / speedKmh)
         return wheels / DRIVETRAIN + auxKwh
     }

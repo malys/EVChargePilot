@@ -374,7 +374,14 @@
     <string name="route_choices_delta_fastest">a mais rápida</string>
     <string name="route_choices_thriftiest">%1$s · a que gasta menos carga</string>
     <string name="route_choices_versus">%1$s km face à rota calculada, entre %2$s e %3$s %% de carga estimados</string>
-    <string name="route_choices_second_not_offered">Acima de 100 km o serviço de rotas não oferece uma segunda estrada.</string>
+    <string name="route_choices_second_not_offered">Acima de 100 km o serviço de rotas não oferece uma segunda estrada, e não chegou nenhuma sem portagens.</string>
+    <string name="route_choices_no_toll">Sem linha sem portagens: a rota calculada já as evita.</string>
+    <string name="route_choices_name_no_toll">Sem portagens</string>
+    <string name="route_choices_with_charging">cerca de %1$s min com o carregamento, dos quais %2$s min para as paragens</string>
+    <string name="charge_stop_weather">Tempo no percurso: %1$s a %2$s °C, vento e chuva %3$s %% no consumo. Previsão de Open-Meteo.com</string>
+    <string name="charge_stop_weather_absent">Sem previsão utilizável para este percurso: calculado com a temperatura daqui, sem vento nem chuva.</string>
+    <string name="route_settings_weather">Tempo ao longo do percurso previsto</string>
+    <string name="route_settings_weather_note">Pede à Open-Meteo.com a temperatura, o vento e a chuva. Envia no máximo dez pontos do percurso, partida e destino incluídos, arredondados a cerca de 10 km. Mais nada.</string>
     <string name="route_choices_estimated">Cada valor aqui é estimado a partir das suas viagens gravadas, nunca medido.</string>
     <string name="route_choices_action">%1$s</string>
     <string name="route_choices_action_chosen">Escolhida: %1$s</string>

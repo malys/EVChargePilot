@@ -213,3 +213,19 @@ coupling invisible.
 leaves a working app that still reads the CP-040 route source" holds trivially today — nothing
 reads a position, and the arrival forecast never needed one — but there is no request to refuse
 until CP-042 adds it. The contract is in "The runtime flow" above and CP-042 must satisfy it.
+
+## A second destination, opt-in — 2026-12-29 (CP-103)
+
+"To one host: the base URL the driver configured" has one exception, reviewed here. When the driver
+switches on *Weather along the planned road*, one request per plan goes to `api.open-meteo.com`.
+
+- **Sent:** up to ten latitude/longitude pairs along the road, both ends included, rounded to 0.1
+  degree (about 10 km), and a number of hours. No key, charge, speed, identifier or place name.
+- **What it reveals:** the area left and the area reached, to a service that also sees the car's
+  network address. That is why the switch is off by default and its note says what is sent.
+- **How:** `RoutingTransport` and no second socket: `https`, the fixed host on every redirect hop,
+  timeouts, response cap, local quota. A service without a key names no header; one that names a
+  header is still refused without a key.
+- **Untrusted answer:** every value is range-checked, an hour with a hole is dropped, and a forecast
+  covering less than 90 % of the road is not used.
+- **Failure:** the plan is made without it, and says so. No permission is added.

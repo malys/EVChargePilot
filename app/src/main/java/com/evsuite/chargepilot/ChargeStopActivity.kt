@@ -21,9 +21,11 @@ import com.evsuite.chargepilot.route.DestinationFavorites
 import com.evsuite.chargepilot.route.LocationSource
 import com.google.android.material.button.MaterialButton
 import com.evsuite.chargepilot.route.OpenChargeMap
+import com.evsuite.chargepilot.route.OpenMeteo
 import com.evsuite.chargepilot.route.OrsDirections
 import com.evsuite.chargepilot.route.OrsGeocode
 import com.evsuite.chargepilot.route.RouteGeometry
+import com.evsuite.chargepilot.route.RouteWeather
 import com.evsuite.chargepilot.route.RouteWhatIf
 import com.evsuite.chargepilot.route.RoutingCredentials
 import com.evsuite.chargepilot.route.RoutingTransport
@@ -46,6 +48,7 @@ import com.evsuite.hardware.telemetry.model.SocConsumptionModel
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * The sentence this whole project was described by: *do I need to charge on the way, and in how
@@ -60,7 +63,9 @@ import java.util.concurrent.Executors
  * OpenRouteService with the driver's own key (CP-043, CP-047). At most three requests per plan:
  * one to turn what was typed into coordinates, one for the route, and — only when a stop is
  * needed and a charger key is configured — one for the chargers near where that stop falls
- * (CP-048). All of them are driver actions; nothing here is on a timer, because 2000 requests a
+ * (CP-048). A long trip adds one for a toll-free road, one for a motorway-free road when it needs a
+ * stop, and one for the weather when the driver switched it on (CP-103). All of them are driver
+ * actions; nothing here is on a timer, because 2000 requests a
  * day is generous for a driver and an afternoon for a clock.
  *
  * Parked-only. It takes a keyboard, and the answer is a decision about a trip rather than
@@ -81,6 +86,7 @@ class ChargeStopActivity : AppCompatActivity() {
     private val directions = RoutingTransport()
     private val geocode = RoutingTransport(OrsGeocode.quota())
     private val chargers = RoutingTransport(OpenChargeMap.quota())
+    private val forecast = RoutingTransport(OpenMeteo.quota())
 
     private var recorder: TripRecordingService? = null
     private var bound = false
@@ -483,26 +489,42 @@ class ChargeStopActivity : AppCompatActivity() {
                 }
                 return@execute
             }
-            val planned = road(Road.Kind.PLANNED, route, socPercent, effective, settings, null)
+            // One forecast for every road: they leave now, for the same place (CP-103).
+            val asksWeather = OpenMeteo.enabled(this)
+            val air = Air(if (asksWeather) weather(route) else null, System.currentTimeMillis(), asksWeather)
+            val planned = road(Road.Kind.PLANNED, route, socPercent, effective, settings, null, air)
             val second = routes.getOrNull(1)?.let {
-                road(Road.Kind.SECOND, it, socPercent, effective, settings, route)
+                road(Road.Kind.SECOND, it, socPercent, effective, settings, route, air)
             }
-            // CP-057's motorway-free row, and the only extra request this screen ever makes. It is
-            // worth the driver's quota only when the planned road needs a stop and this one might
-            // not: an hour of departmental roads to arrive with the same charge is not a choice.
+            // Too long for ORS to offer a second road: the toll-free one is asked for instead. The
+            // same road coming back is an answer too, that this trip has no toll to avoid.
+            val noSecond = !offered || retried
+            val tollFree = if (noSecond) avoiding(credentials, origin, place, tolls = true) else null
+            val noToll = tollFree != null && sameRoad(tollFree, route)
+            val tollFreeRoad = tollFree?.takeIf { !noToll }?.let {
+                road(Road.Kind.TOLL_FREE, it, socPercent, effective, settings, route, air)
+            }
+            // CP-057's motorway-free row. It is worth the driver's quota only when the planned road
+            // needs a stop and this one might not: an hour of departmental roads to arrive with the same charge is not a choice.
             val needsStop = planned.chain.legs.firstOrNull()?.plan is ChargeStopPlan.Plan.Stop
             val motorwayFree = if (needsStop) {
-                motorwayFree(credentials, origin, place)?.let {
-                    road(Road.Kind.MOTORWAY_FREE, it, socPercent, effective, settings, route)
+                avoiding(credentials, origin, place, tolls = false)?.let {
+                    road(Road.Kind.MOTORWAY_FREE, it, socPercent, effective, settings, route, air)
                 }
             } else {
                 null
             }
             val found = Roads(
                 place = place,
-                list = listOfNotNull(planned, second, motorwayFree),
-                requests = (if (retried) 2 else 1) + (if (needsStop) 1 else 0),
-                secondNotOffered = !offered || retried,
+                list = listOfNotNull(planned, second, tollFreeRoad, motorwayFree),
+                requests = (if (retried) 2 else 1) + (if (noSecond) 1 else 0) + (if (needsStop) 1 else 0),
+                tollFree = when {
+                    !noSecond -> TollFree.NOT_ASKED
+                    tollFree == null -> TollFree.NO_ANSWER
+                    noToll -> TollFree.SAME_ROAD
+                    else -> TollFree.LISTED
+                },
+                air = air,
             )
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -554,19 +576,32 @@ class ChargeStopActivity : AppCompatActivity() {
         rate: SocRate?,
         settings: VehicleSettings.Values,
         planned: OrsDirections.Route?,
+        air: Air,
     ): Road {
-        val price = price(route, rate, settings)
+        val price = price(route, rate, settings, air)
+        val chain = ChargeStopPlan.chain(
+            socPercent,
+            route.distanceKm,
+            price.rate,
+            settings.reservePercent,
+            price.grade,
+            settings.departurePercent,
+            stopReservePercent = settings.stopReservePercent,
+            curve = price.curve,
+        )
         return Road(
             kind = kind,
             route = route,
-            chain = ChargeStopPlan.chain(
-                socPercent,
-                route.distanceKm,
-                price.rate,
-                settings.reservePercent,
-                price.grade,
+            chain = chain,
+            time = RoadTime.of(
+                route.durationMinutes,
+                chain,
+                settings.stopReservePercent,
                 settings.departurePercent,
-                stopReservePercent = settings.stopReservePercent,
+                LocalBatteryLearning.latest?.charge?.charges.orEmpty(),
+                price.weather?.meanTempC ?: snapshot?.outsideTempCelsius?.toDouble(),
+                Mg4Variant.of(settings.usableCapacityKwhWhenNew, null),
+                settings.pack.effectiveUsableKwh,
             ),
             versus = planned?.let { RouteWhatIf.alternative(it, route, rate, settings.pack) },
         )
@@ -581,7 +616,7 @@ class ChargeStopActivity : AppCompatActivity() {
         settings: VehicleSettings.Values,
     ) {
         val route = found.list[index].route
-        val price = price(route, effective, settings)
+        val price = price(route, effective, settings, found.air)
         val effective = price.rate
         // The road ahead, which is the only elevation a forecast can use: CP-031 refused
         // the altitude behind the car and that refusal stands.
@@ -596,6 +631,7 @@ class ChargeStopActivity : AppCompatActivity() {
             grade,
             settings.departurePercent,
             stopReservePercent = settings.stopReservePercent,
+            curve = price.curve,
         )
         // The leg being driven now. Every figure that predates CP-062 — the charger card, the
         // comparison, the hand-off, the drift — is about that leg and reads it here.
@@ -606,7 +642,7 @@ class ChargeStopActivity : AppCompatActivity() {
         ValidationProbe.record(ValidationQuestion.CHARGERS) {
             "${stops.size} stop(s) planned: ${stops.size} charger search(es) about to be spent"
         }
-        val chargers = stops.map { leg -> findCharger(route, leg, effective, settings) }
+        val chargers = stops.map { leg -> findCharger(route, leg, price, settings) }
         // Arithmetic over what already came back — no second request, and on the worker
         // thread the route arrived on.
         val whatIf = RouteWhatIf.slower(
@@ -653,7 +689,8 @@ class ChargeStopActivity : AppCompatActivity() {
     }
 
     /**
-     * The same trip on roads that are not motorways, planned but not searched for chargers.
+     * The same trip on roads without tolls ([tolls]), or without motorways, planned but not
+     * searched for chargers.
      *
      * One ORS request and no Open Charge Map request: what makes this row a choice is whether it
      * needs a stop at all, and [ChargeStopPlan] answers that from the distance alone. Finding a
@@ -663,21 +700,23 @@ class ChargeStopActivity : AppCompatActivity() {
      * A refusal here is not a refusal of the plan. The two motorway rows stand on their own and
      * this one is simply absent, with a line saying so.
      */
-    private fun motorwayFree(
+    private fun avoiding(
         credentials: RoutingCredentials.Values,
         origin: LocationSource.Fix,
         place: OrsGeocode.Place,
+        tolls: Boolean,
     ): OrsDirections.Route? {
         val body = OrsDirections.requestBody(
             OrsDirections.Point(origin.longitude, origin.latitude, origin.altitudeMetres),
             OrsDirections.Point(place.longitude, place.latitude, null),
-            avoidMotorways = true,
+            avoidMotorways = !tolls,
+            avoidTolls = tolls,
         )
         val result = directions.post(credentials, OrsDirections.PATH, body)
         val road = (result as? RoutingTransport.Result.Ok)
             ?.let { OrsDirections.parse(it.body) }?.firstOrNull()
         ValidationProbe.record(ValidationQuestion.ROUTE_ALTERNATIVES) {
-            "motorway-free road: " + when {
+            (if (tolls) "toll-free road: " else "motorway-free road: ") + when {
                 result is RoutingTransport.Result.Refused -> "refused(${result.reason})"
                 road == null -> "answered, nothing parsed"
                 else -> "${probeFormat(road.distanceKm, "%.1f")} km in " +
@@ -702,7 +741,7 @@ class ChargeStopActivity : AppCompatActivity() {
     private fun findCharger(
         route: OrsDirections.Route,
         leg: ChargeStopPlan.Leg,
-        rate: SocRate?,
+        price: RoadPrice,
         settings: VehicleSettings.Values,
     ): Found? {
         val afterKm = leg.endKm
@@ -710,7 +749,14 @@ class ChargeStopActivity : AppCompatActivity() {
             ValidationProbe.record(ValidationQuestion.CHARGERS) { "no charger key configured" }
             return null
         }
-        val reachKm = Found.reachKm(leg.startKm, afterKm, leg.startPercent, settings.stopReservePercent)
+        val curve = price.curve
+        val rate = price.rate?.let { ChargeStopPlan.effectiveRate(it, route.distanceKm, price.grade) }
+        val reachKm = if (curve != null && rate != null) {
+            ChargeStopPlan.reachKm(curve, leg.startKm, leg.startPercent - Found.FALLBACK_RESERVE_PERCENT, rate)
+                .coerceAtLeast(afterKm)
+        } else {
+            Found.reachKm(leg.startKm, afterKm, leg.startPercent, settings.stopReservePercent)
+        }
         val before = search(
             route, (afterKm - OpenChargeMap.WINDOW_KM).coerceAtLeast(leg.startKm), afterKm, credentials, settings,
         ) ?: return null
@@ -727,13 +773,18 @@ class ChargeStopActivity : AppCompatActivity() {
                 OpenChargeMap.CORRIDOR_KM,
             ) ?: return@mapNotNull null
             if (alongKm <= leg.startKm) return@mapNotNull null
-            val arrival = ChargeStopPlan.of(
-                leg.startPercent,
-                alongKm - leg.startKm,
-                rate,
-                Found.FALLBACK_RESERVE_PERCENT,
-            ) as? ChargeStopPlan.Plan.NoStop
-            Found(charger, alongKm, arrival?.arrivalPercent)
+            val arrival = if (curve != null) {
+                (leg.startPercent - (curve.at(alongKm) - curve.at(leg.startKm)))
+                    .takeIf { it >= Found.FALLBACK_RESERVE_PERCENT }
+            } else {
+                (ChargeStopPlan.of(
+                    leg.startPercent,
+                    alongKm - leg.startKm,
+                    rate,
+                    Found.FALLBACK_RESERVE_PERCENT,
+                ) as? ChargeStopPlan.Plan.NoStop)?.arrivalPercent
+            }
+            Found(charger, alongKm, arrival)
         }
         // The last one before the floor, not the nearest: the nearest wastes the range the
         // car still has, and this is the one the ticket asked for.
@@ -840,7 +891,8 @@ class ChargeStopActivity : AppCompatActivity() {
             )
         }
         binding.chargeStopDetail.text =
-            listOfNotNull(chargeLimitLine, detail, gradeLine, knownLine).joinToString("\n")
+            listOfNotNull(chargeLimitLine, detail, gradeLine, knownLine, weatherLine(price, found))
+                .joinToString("\n")
 
         renderCharger(plan, chargers)
         renderWhatIf(whatIf)
@@ -863,8 +915,15 @@ class ChargeStopActivity : AppCompatActivity() {
      * temperature: the driver's fit where it holds, else the larger of [base] and the physics
      * ([PhysicsConsumption]). Without a temperature, [base] as before.
      */
-    private fun routeRate(route: OrsDirections.Route, base: SocRate?, settings: VehicleSettings.Values): SocRate? {
-        val temp = snapshot?.outsideTempCelsius?.toDouble()?.takeIf { it.isFinite() } ?: return base
+    private fun routeRate(
+        route: OrsDirections.Route,
+        base: SocRate?,
+        settings: VehicleSettings.Values,
+        air: Air,
+    ): SocRate? {
+        val variant = Mg4Variant.of(settings.usableCapacityKwhWhenNew, null)
+        val weather = RoadPricing.weather(route, outsideTemp(), variant, air.weather, air.departMs)
+        val temp = weather?.meanTempC ?: outsideTemp() ?: return base
         val parts = route.sections.filter { it.distanceKm > 0.0 && it.durationMinutes > 0.0 }
             .map { it.distanceKm to it.distanceKm / (it.durationMinutes / 60.0) }
             .ifEmpty {
@@ -874,16 +933,18 @@ class ChargeStopActivity : AppCompatActivity() {
         val km = parts.sumOf { it.first }.takeIf { it > 0.0 } ?: return base
         val fit = model
         val modelPercent = fit?.let { m ->
-            parts.map { (d, v) -> m.predict(v, temp).value?.times(d) ?: return@let null }.sum() / km
+            // The fit knows speed and cold; the wind and the rain are the forecast's to add.
+            parts.map { (d, v) -> m.predict(v, temp).value?.times(d) ?: return@let null }.sum() / km *
+                (weather?.windAndRain ?: 1.0)
         }
-        val variant = Mg4Variant.of(settings.usableCapacityKwhWhenNew, null)
-        val physics = parts.map { (d, v) -> PhysicsConsumption.kwhPer100Km(variant, v, temp)?.times(d) ?: return base }
+        val physics = weather?.kwhPer100Km ?: parts.map { (d, v) -> PhysicsConsumption.kwhPer100Km(variant, v, temp)?.times(d) ?: return base }
             .sum() / km
         val chosen = PhysicsConsumption.routeRate(base, modelPercent, physics, settings.pack.effectiveUsableKwh)
         ValidationProbe.record(ValidationQuestion.SOC_SEGMENTS) {
             "route rate: ${probeFormat(route.distanceKm, "%.0f")} km at ${probeFormat(temp, "%.0f")} C " +
                 "base=${base?.let { probeFormat(it.percentPerKm, "%.3f") } ?: "none"} " +
                 "fit=${modelPercent?.let { probeFormat(it / 100.0, "%.3f") } ?: "none"} " +
+                "wind=${weather?.let { probeFormat(it.windAndRain, "%.2f") } ?: "none"} " +
                 "physics=${probeFormat(physics / settings.pack.effectiveUsableKwh, "%.3f")} " +
                 "chosen=${chosen?.let { probeFormat(it.percentPerKm, "%.3f") } ?: "none"} %/km"
         }
@@ -891,16 +952,48 @@ class ChargeStopActivity : AppCompatActivity() {
     }
 
     /** [routeRate] with the climb and the past drives of this road, and where the charge goes. */
-    private fun price(route: OrsDirections.Route, base: SocRate?, settings: VehicleSettings.Values): RoadPrice =
+    private fun price(
+        route: OrsDirections.Route,
+        base: SocRate?,
+        settings: VehicleSettings.Values,
+        air: Air,
+    ): RoadPrice =
         RoadPricing.price(
             route,
-            routeRate(route, base, settings),
-            snapshot?.outsideTempCelsius?.toDouble()?.takeIf { it.isFinite() },
+            routeRate(route, base, settings, air),
+            outsideTemp(),
             Mg4Variant.of(settings.usableCapacityKwhWhenNew, null),
             settings.pack,
             knownRoutes,
             model?.thermalPercentPer100KmPerDegree ?: 0.0,
+            air.weather,
+            air.departMs,
         )
+
+    private fun outsideTemp(): Double? = snapshot?.outsideTempCelsius?.toDouble()?.takeIf { it.isFinite() }
+
+    /** The forecast along [route], or null: a plan is never refused for want of one. */
+    private fun weather(route: OrsDirections.Route): RouteWeather? {
+        val result = forecast.get(OpenMeteo.SERVICE, OpenMeteo.PATH, OpenMeteo.query(route))
+        return (result as? RoutingTransport.Result.Ok)?.let { OpenMeteo.parse(it.body) }
+    }
+
+    /** What the forecast did to the plan, with its source: CC BY 4.0 asks for the name. */
+    private fun weatherLine(price: RoadPrice?, found: Roads?): String? {
+        if (found == null || !found.air.asked) return null
+        val weather = price?.weather ?: return getString(R.string.charge_stop_weather_absent)
+        return getString(
+            R.string.charge_stop_weather,
+            format(weather.minTempC, "%.0f"),
+            format(weather.maxTempC, "%.0f"),
+            format((weather.windAndRain - 1.0) * 100.0, "%+.0f"),
+        )
+    }
+
+    /** Within a hundredth of the same length and time: the router had nothing to avoid. */
+    private fun sameRoad(a: OrsDirections.Route, b: OrsDirections.Route): Boolean =
+        abs(a.distanceKm - b.distanceKm) <= b.distanceKm / 100.0 &&
+            abs(a.durationMinutes - b.durationMinutes) <= b.durationMinutes / 100.0
 
     private fun currentSoc(): Double? = snapshot?.socPercent?.toDouble() ?: preview(EXTRA_PREVIEW_SOC)
 
@@ -1110,7 +1203,11 @@ class ChargeStopActivity : AppCompatActivity() {
             binding.roadChoiceActions.visibility = View.GONE
             return
         }
-        val fastest = found.list.minOf { it.route.durationMinutes }
+        // Charging counted, or none of them: a road timed with its stops never beats one timed
+        // without because of it.
+        val timed = found.list.all { it.time != null }
+        fun minutes(road: Road) = road.time?.minutes?.takeIf { timed } ?: road.route.durationMinutes
+        val fastest = found.list.minOf(::minutes)
         // A road with no estimate is unknown, not equal to the routed one, so nothing is labelled.
         val saved = found.list.map { road ->
             if (road.kind == Road.Kind.PLANNED) 0.0..0.0
@@ -1120,7 +1217,7 @@ class ChargeStopActivity : AppCompatActivity() {
         val lines = ArrayList<String>()
         lines += getString(R.string.route_choices_title)
         found.list.forEachIndexed { at, road ->
-            val head = roadHead(road, road.route.durationMinutes - fastest).let {
+            val head = roadHead(road, minutes(road) - fastest).let {
                 if (at == thrifty) getString(R.string.route_choices_thriftiest, it) else it
             }
             // The chosen road carries the charger found for it; the others are distances only,
@@ -1130,7 +1227,14 @@ class ChargeStopActivity : AppCompatActivity() {
             } else {
                 otherRoadLine(road.chain)
             }
-            val row = "$head\n  $consequence" + (road.versus?.let { "\n  " + versusLine(it) } ?: "")
+            val charging = road.time?.takeIf { timed && it.stops > 0 }?.let {
+                "\n  " + getString(
+                    R.string.route_choices_with_charging,
+                    format(it.minutes, "%.0f"),
+                    format(it.chargeMinutes, "%.0f"),
+                )
+            }.orEmpty()
+            val row = "$head$charging\n  $consequence" + (road.versus?.let { "\n  " + versusLine(it) } ?: "")
             lines += if (at == index) getString(R.string.route_choices_chosen, row) else row
             // The speed that removes the stop is about the road it was worked out on, so it sits
             // under that road and nowhere else.
@@ -1153,7 +1257,11 @@ class ChargeStopActivity : AppCompatActivity() {
         ) {
             lines += getString(R.string.route_choices_no_motorway_absent)
         }
-        if (found.secondNotOffered) lines += getString(R.string.route_choices_second_not_offered)
+        when (found.tollFree) {
+            TollFree.NO_ANSWER -> lines += getString(R.string.route_choices_second_not_offered)
+            TollFree.SAME_ROAD -> lines += getString(R.string.route_choices_no_toll)
+            TollFree.NOT_ASKED, TollFree.LISTED -> Unit
+        }
         lines += getString(R.string.route_choices_estimated)
         lines += getString(R.string.route_choices_requests, found.requests)
         // Legs multiply requests, so the multiplication is on the card rather than in a log.
@@ -1193,6 +1301,7 @@ class ChargeStopActivity : AppCompatActivity() {
         Road.Kind.PLANNED -> getString(R.string.route_choices_name_planned)
         Road.Kind.SECOND -> road.route.viaLabel?.let { getString(R.string.route_choices_name_via, it) }
             ?: getString(R.string.route_choices_name_second)
+        Road.Kind.TOLL_FREE -> getString(R.string.route_choices_name_no_toll)
         Road.Kind.MOTORWAY_FREE -> getString(R.string.route_choices_name_no_motorway)
     }
 
@@ -1830,17 +1939,25 @@ class ChargeStopActivity : AppCompatActivity() {
         val route: OrsDirections.Route,
         val chain: ChargeStopPlan.Chain,
         val versus: RouteWhatIf.Alternative?,
+        /** Null when the plan stops short of the destination. */
+        val time: RoadTime?,
     ) {
-        enum class Kind { PLANNED, SECOND, MOTORWAY_FREE }
+        enum class Kind { PLANNED, SECOND, TOLL_FREE, MOTORWAY_FREE }
     }
+
+    /** What came of asking for a road without tolls, on a trip ORS offers no second road for. */
+    private enum class TollFree { NOT_ASKED, NO_ANSWER, SAME_ROAD, LISTED }
+
+    /** The forecast every road of one plan is priced with, and the departure it is read from. */
+    private class Air(val weather: RouteWeather?, val departMs: Long, val asked: Boolean)
 
     /** Every road one planning action brought back, the routed one first. */
     private data class Roads(
         val place: OrsGeocode.Place,
         val list: List<Road>,
         val requests: Int,
-        /** True when the routing service was not asked for, or refused, a second road. */
-        val secondNotOffered: Boolean,
+        val tollFree: TollFree,
+        val air: Air,
     )
 
     internal companion object {

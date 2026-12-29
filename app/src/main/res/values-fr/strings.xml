@@ -390,7 +390,14 @@ Consommation %6$s %% par km</string>
     <string name="route_choices_delta_fastest">la plus rapide</string>
     <string name="route_choices_thriftiest">%1$s · la moins gourmande</string>
     <string name="route_choices_versus">%1$s km par rapport à l\u2019itinéraire calculé, %2$s à %3$s %% de charge estimés</string>
-    <string name="route_choices_second_not_offered">Au-delà de 100 km, le service d\u2019itinéraire ne propose pas de seconde route.</string>
+    <string name="route_choices_second_not_offered">Au-delà de 100 km, le service d’itinéraire ne propose pas de seconde route, et aucune route sans péage n’est revenue.</string>
+    <string name="route_choices_no_toll">Pas de ligne sans péage : la route calculée évite déjà les péages.</string>
+    <string name="route_choices_name_no_toll">Sans péage</string>
+    <string name="route_choices_with_charging">environ %1$s min avec la recharge, dont %2$s min pour les arrêts</string>
+    <string name="charge_stop_weather">Météo sur le trajet : %1$s à %2$s °C, vent et pluie %3$s %% sur la consommation. Prévisions Open-Meteo.com</string>
+    <string name="charge_stop_weather_absent">Pas de prévision utilisable pour cette route : plan calculé sur la température d’ici, sans vent ni pluie.</string>
+    <string name="route_settings_weather">Météo le long du trajet prévu</string>
+    <string name="route_settings_weather_note">Demande à Open-Meteo.com la température, le vent et la pluie. Envoie au plus dix points du trajet, départ et destination compris, arrondis à environ 10 km. Rien d’autre.</string>
     <string name="route_choices_estimated">Tous ces chiffres sont estimés à partir de vos trajets enregistrés, jamais mesurés.</string>
     <string name="route_choices_action">%1$s</string>
     <string name="route_choices_action_chosen">Choisie : %1$s</string>

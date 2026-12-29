@@ -273,6 +273,15 @@ the host configured above. Never a trip, an evidence capture, a diagnostic bundl
 reading, a speed or an identifier. Route data comes from OpenStreetMap under ODbL and the
 service's attribution is displayed with every route.
 
+### Weather along the road
+
+Off until you switch it on under *Settings → Weather along the planned road*. One request per plan
+goes to [Open-Meteo](https://open-meteo.com/), which needs no key: up to ten places along the road,
+start and destination included, rounded to a tenth of a degree (about 10 km). No charge, speed or
+identifier. The answer moves the plan's consumption by temperature, wind against the road's
+direction, and rain. Forecast data is CC BY 4.0 and named on screen. Live traffic is not included:
+no service used here provides it.
+
 ### Charger data key
 
 Knowing a stop is due in 180 km is only half an answer; the other half is *where*. That comes

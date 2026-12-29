@@ -11,6 +11,7 @@ import android.widget.ArrayAdapter
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.evsuite.chargepilot.databinding.ActivitySettingsBinding
+import com.evsuite.chargepilot.route.OpenMeteo
 import com.evsuite.chargepilot.route.RoutingConfig
 import com.evsuite.chargepilot.route.RoutingCredentials
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -132,6 +133,10 @@ class SettingsActivity : PrimaryNavigationActivity() {
         binding.shapePointsSwitch.isChecked = ChargeStopHandoff.shapePointsEnabled(this)
         binding.shapePointsSwitch.setOnCheckedChangeListener { _, checked ->
             ChargeStopHandoff.storeShapePointsEnabled(this, checked)
+        }
+        binding.routeWeatherSwitch.isChecked = OpenMeteo.enabled(this)
+        binding.routeWeatherSwitch.setOnCheckedChangeListener { _, checked ->
+            OpenMeteo.storeEnabled(this, checked)
         }
         // Offered only where MG4Link is installed: elsewhere there is nothing to choose.
         binding.androidAutoSplitSwitch.visibility = if (MapApps.mg4Link(this) != null) View.VISIBLE else View.GONE
