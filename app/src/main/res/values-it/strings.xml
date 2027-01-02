@@ -757,4 +757,8 @@
     <string name="favorites_remove_confirm">Rimuovere %1$s dai preferiti?</string>
     <string name="favorites_here_name_missing">Scrivi prima un nome per questo luogo.</string>
     <string name="favorites_here_no_fix">Ancora nessuna posizione: l\'auto non si è localizzata.</string>
+    <string name="garage_mode_title">La modalità officina è attiva</string>
+    <string name="garage_mode_message">Nessun viaggio viene registrato da solo, il coach tace e il pannello accanto alla mappa resta chiuso. Le impostazioni restano salvate.</string>
+    <string name="garage_mode_leave">Esci dalla modalità officina</string>
+    <string name="garage_mode_stay">Resta</string>
 </resources>

@@ -98,7 +98,8 @@ object EcoVoice {
         interrupt: Boolean = false,
         onResult: ((Boolean) -> Unit)? = null,
     ) {
-        if (text.isBlank()) {
+        // In Garage mode only the driver's own test speaks.
+        if (text.isBlank() || (origin != Origin.TEST && GarageMode.isOn(context))) {
             onResult?.invoke(false)
             return
         }

@@ -7,6 +7,12 @@ declares the car permissions needed to read speed, energy, exterior environment,
 vendor-extension data, plus network and location for route planning (CP-043). It has no
 overlay, no installer, no boot receiver and no vehicle-setting write path.
 
+### Garage mode (MG4Control#346)
+
+`GarageModeReceiver` is exported and cannot know its caller. A request can only pause this app's own
+automation, after saving a running trip, or give back the automatic recording the driver had chosen.
+It reads one command, never forwards it, and the driver can always leave from the Energy page.
+
 ### Weather along the road (CP-103)
 
 Off by default. When switched on, one request per plan goes to a fixed host, `api.open-meteo.com`,

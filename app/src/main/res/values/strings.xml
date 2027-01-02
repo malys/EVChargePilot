@@ -807,4 +807,8 @@ Spending %6$s %% per km</string>
     <string name="favorites_up_symbol" translatable="false">↑</string>
     <string name="favorites_down_symbol" translatable="false">↓</string>
     <string name="favorites_remove_symbol" translatable="false">✕</string>
+    <string name="garage_mode_title">Garage mode is on</string>
+    <string name="garage_mode_message">No trip is recorded by itself, the coach is silent and the map companion stays closed. Your settings are kept.</string>
+    <string name="garage_mode_leave">Leave Garage mode</string>
+    <string name="garage_mode_stay">Stay</string>
 </resources>

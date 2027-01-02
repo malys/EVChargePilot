@@ -258,6 +258,11 @@ internal object MapCompanionOverlay {
         note("MG4Link margin px=$px permission=${if (granted) "granted" else "missing"}")
     }
 
+    /** Closes the companion from outside; nothing happens when none is armed. */
+    fun close(why: String) {
+        main.post { end(why) }
+    }
+
     /** Removes the window and stops watching; the map stays as it is, full screen. */
     private fun end(why: String) {
         val app = app ?: return

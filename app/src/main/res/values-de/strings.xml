@@ -753,4 +753,8 @@
     <string name="favorites_remove_confirm">%1$s aus den Favoriten entfernen?</string>
     <string name="favorites_here_name_missing">Zuerst einen Namen für diesen Ort eingeben.</string>
     <string name="favorites_here_no_fix">Noch keine Position: Das Auto hat sich nicht geortet.</string>
+    <string name="garage_mode_title">Werkstattmodus ist an</string>
+    <string name="garage_mode_message">Keine Fahrt wird automatisch aufgezeichnet, der Coach schweigt und die Kartenbegleitung bleibt zu. Die Einstellungen bleiben erhalten.</string>
+    <string name="garage_mode_leave">Werkstattmodus verlassen</string>
+    <string name="garage_mode_stay">Bleiben</string>
 </resources>

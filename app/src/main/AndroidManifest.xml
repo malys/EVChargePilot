@@ -259,6 +259,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Garage mode shared by the MG4 apps (MG4Control#346). Exported on purpose and its
+             caller is unknown: it can only pause this app, or give back what the driver had
+             chosen. -->
+        <receiver
+            android:name=".GarageModeReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="mg4.intent.action.GARAGE_MODE" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".TripRecordingService"
             android:exported="false"

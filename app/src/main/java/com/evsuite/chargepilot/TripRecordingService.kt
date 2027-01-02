@@ -453,7 +453,16 @@ class TripRecordingService : Service() {
         )
     }
 
+    /** Garage mode came on while this was running: the trip so far is saved, then it stops. */
+    private fun enterGarageMode() {
+        if (!automaticDetectionEnabled || !GarageMode.isOn(this)) return
+        setAutomaticDetectionEnabled(false)
+        if (EnergyTripSession.isRecording) stopAutomaticTrip()
+    }
+
     private fun sample() {
+        val garage = GarageMode.isOn(this)
+        if (garage && automaticDetectionEnabled) main.post(::enterGarageMode)
         val read = runCatching { reader.read() }
             .onFailure { AppLogger.w(TAG, "telemetry sample failed: ${it.message}") }
             .getOrNull()
@@ -509,7 +518,7 @@ class TripRecordingService : Service() {
         batteryAdvisor.onSample(value)
         // CP-055: once every validation question has answered, ask the parked driver to export.
         EvidenceCaptureHook.onSample(this, ::inAppLanguage, value)
-        if (automaticDetectionEnabled) {
+        if (automaticDetectionEnabled && !garage) {
             updateAutomaticMonitorAvailability(value)
             val previousState = detector.state
             val result = detector.add(value)
@@ -530,7 +539,8 @@ class TripRecordingService : Service() {
         // A plan handed over leg by leg needs somewhere to be watched from, and this is already
         // a worker thread waking once a second with nothing else to do. Cheap when no chain is
         // armed, and it must not run on the main thread: the adapter's fan-out holds a lock.
-        runCatching { NavLegs.tick() }
+        // An armed chain waits for the end of Garage mode.
+        if (!garage) runCatching { NavLegs.tick() }
             .onFailure { AppLogger.w(TAG, "leg chain tick failed: ${it.message}") }
     }
 
@@ -706,8 +716,9 @@ class TripRecordingService : Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
+        /** What the driver chose, held back while Garage mode is on. */
         fun isAutomaticDetectionEnabled(context: Context): Boolean =
-            context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            !GarageMode.isOn(context) && context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .getBoolean(PREF_AUTOMATIC, true)
 
         fun storeAutomaticDetectionEnabled(context: Context, enabled: Boolean) {
@@ -715,6 +726,8 @@ class TripRecordingService : Service() {
                 .edit()
                 .putBoolean(PREF_AUTOMATIC, enabled)
                 .apply()
+            // Asking for automatic trips is asking to leave Garage mode.
+            if (enabled) GarageMode.set(context, false)
         }
     }
 }

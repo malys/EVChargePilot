@@ -757,4 +757,8 @@
     <string name="favorites_remove_confirm">¿Eliminar %1$s de los favoritos?</string>
     <string name="favorites_here_name_missing">Escribe primero un nombre para este lugar.</string>
     <string name="favorites_here_no_fix">Aún sin posición: el coche no se ha localizado.</string>
+    <string name="garage_mode_title">El modo taller está activado</string>
+    <string name="garage_mode_message">Ningún viaje se graba solo, el asistente no habla y el panel junto al mapa sigue cerrado. Tus ajustes se conservan.</string>
+    <string name="garage_mode_leave">Salir del modo taller</string>
+    <string name="garage_mode_stay">Seguir</string>
 </resources>

@@ -19,6 +19,9 @@ workspace MIT default. EVHardware remains separately licensed.
   draws an overlay, or silently opens another application.
 - Vehicle property ids, service descriptors, transaction codes and firmware routing belong
   in standalone EVHardware. This app consumes typed EVHardware APIs only.
+- One exception to "no remote command surface": `GarageModeReceiver` (MG4Control#346) is exported
+  to any app, so it may only pause this app's own automation or give back what the driver had
+  chosen. Nothing else goes through it.
 - Missing telemetry remains `null` through acquisition, calculation and presentation. The UI
   renders an em dash and explains the unavailable source; it never substitutes zero.
 - Measured, derived and estimated values must be visibly named. A model may not be labelled as

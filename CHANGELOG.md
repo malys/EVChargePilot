@@ -6,6 +6,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ### Added
 
+- **Garage mode.** When another MG4 app asks for it (EVLauncher can), a running trip is saved, then
+  no trip is recorded by itself, the coach is silent, no route leg is handed over and the map
+  companion stays closed, restarts included. The Energy page says so and offers the way out.
+  Settings are kept.
 - **Weather along the planned road (CP-103), off by default.** *Settings → Weather along the
   planned road* asks Open-Meteo for the temperature, wind and rain where and when the car will be
   there. Headwind, crosswind and tailwind follow the direction of the road. It sends up to ten

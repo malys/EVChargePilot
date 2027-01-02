@@ -149,7 +149,7 @@ class MainActivity : PrimaryNavigationActivity() {
             // Owner decision 2026-10-30: launched from the car's launcher, the app opens as the
             // map with the companion. Tabs and the companion's own button start it otherwise.
             if (savedInstanceState == null && intent.action == Intent.ACTION_MAIN &&
-                intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+                intent.hasCategory(Intent.CATEGORY_LAUNCHER) && !GarageMode.isOn(this)
             ) {
                 showSplit()
             }
@@ -187,6 +187,24 @@ class MainActivity : PrimaryNavigationActivity() {
         bindService(
             Intent(this, TripRecordingService::class.java), connection, Context.BIND_AUTO_CREATE
         )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        showGarageMode()
+    }
+
+    private var garageDialog: androidx.appcompat.app.AlertDialog? = null
+
+    /** Garage mode may have been asked by another app: say so, and always offer the way out. */
+    private fun showGarageMode() {
+        if (!GarageMode.isOn(this) || garageDialog?.isShowing == true) return
+        garageDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.garage_mode_title)
+            .setMessage(R.string.garage_mode_message)
+            .setPositiveButton(R.string.garage_mode_leave) { _, _ -> GarageMode.set(this, false) }
+            .setNegativeButton(R.string.garage_mode_stay, null)
+            .show()
     }
 
     override fun onStop() {

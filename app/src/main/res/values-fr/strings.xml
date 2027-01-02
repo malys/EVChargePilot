@@ -778,4 +778,8 @@ Consommation %6$s %% par km</string>
     <string name="favorites_remove_confirm">Supprimer %1$s des favoris ?</string>
     <string name="favorites_here_name_missing">Tapez d’abord un nom pour ce lieu.</string>
     <string name="favorites_here_no_fix">Pas encore de position : la voiture ne s’est pas localisée.</string>
+    <string name="garage_mode_title">Le mode Garage est actif</string>
+    <string name="garage_mode_message">Aucun trajet n’est enregistré tout seul, le coach se tait et le panneau à côté de la carte reste fermé. Vos réglages sont conservés.</string>
+    <string name="garage_mode_leave">Quitter le mode Garage</string>
+    <string name="garage_mode_stay">Rester</string>
 </resources>
